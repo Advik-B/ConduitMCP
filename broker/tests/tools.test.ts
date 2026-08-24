@@ -56,6 +56,7 @@ const EXPECTED_TOOLS = [
   "gd_autoload",
   "gd_classdb",
   "gd_debug",
+  "gd_draw",
   "gd_editor_dialog_choose",
   "gd_editor_get_errors",
   "gd_editor_get_logs",
@@ -205,9 +206,20 @@ describe("tool definitions", () => {
   // touched and what was in them, so it records a real do/undo pair where
   // gd_scene_node_call must report undoable: false. The ceiling again lands on
   // the exact new count.
+  //
+  // Phase 24 moves it to 99, for one tool rather than a pair. gd_render
+  // debug_draw could only ever put five primitives on a bridge-owned node
+  // under the scene root, so the custom-drawing tutorial had no semantic
+  // equivalent: its subject is a node drawing itself, in its own local space,
+  // and an overlay parked at the root reaches none of that. gd_draw carries
+  // the CanvasItem verbs onto the target itself. It is one registration and
+  // not two because, unlike tilemap cells, the edit-time form of custom
+  // drawing is a @tool script with _draw(), which gd_script_create already
+  // writes -- so an editor twin would add a name without adding a capability.
+  // The ceiling again lands on the exact new count.
   test("the tool surface stays within the revised section 7.1 budget", () => {
     expect(registrations.length).toBeGreaterThanOrEqual(40);
-    expect(registrations.length).toBeLessThanOrEqual(98);
+    expect(registrations.length).toBeLessThanOrEqual(99);
   });
 
   test("every tool name is gd_-prefixed and unique", () => {

@@ -741,12 +741,55 @@ const T2_RULES: SectionRule[] = [
       "converting keys to text",
     ],
   },
+];
+
+/**
+ * Phase 24: custom drawing. `gd_draw` puts the CanvasItem draw verbs on the
+ * target node itself rather than on an overlay beside it, which is what the
+ * page is actually about, so the primitive headings are reached.
+ *
+ * Its own block, before T0_RULES, because the ordering inside it is the whole
+ * point. The needle that catches the drawing headings is the word "drawing",
+ * and three headings on the same page contain it while being about writing a
+ * script rather than drawing a shape. Those are taken first, so the tool claims
+ * only what it reaches.
+ */
+const PHASE24_RULES: SectionRule[] = [
   {
-    id: "t2:custom_draw",
+    // "Show the drawing while editing" was T3 on t3:editor_ui before this
+    // phase, on a needle meant for editor panels. Its subject is the @tool
+    // annotation making a script run in the editor, which is a script the
+    // agent writes -- the same correction phase 23 made when t1:node_add had
+    // won two headings on the substring "using ".
+    id: "t1:draw_tool_script",
     kind: "action",
-    tier: "T2",
-    via: "gd_render debug_draw covers line, circle, rect, sphere, and box only; arbitrary _draw() work needs a script",
-    match: ["custom drawing", "drawing a custom polygon", "drawing connected lines", "drawing circles", "drawing lines", "drawing a straight line", "coordinates and line width"],
+    tier: "T1",
+    via: "gd_script_create writes the @tool script whose _draw() runs in the editor and whose _process() animates it; the drawing itself is then part of the scene rather than something a tool holds",
+    pages: ["tutorials/2d/custom_drawing_in_2d"],
+    match: ["tools", "show the drawing while editing", "animation"],
+  },
+  {
+    // Understated on purpose. gd_draw redraws its own overlay whenever the
+    // command list changes, so an agent never issues this call, but the
+    // heading's subject is the call and T1 is already "not a gap".
+    id: "t1:draw_redraw",
+    kind: "action",
+    tier: "T1",
+    via: "gd_node_call queue_redraw; gd_draw redraws its own overlay on every write, and batch with replace swaps the list in one frame",
+    pages: ["tutorials/2d/custom_drawing_in_2d"],
+    match: ["updating"],
+  },
+  {
+    id: "t0:canvas_draw",
+    kind: "action",
+    tier: "T0",
+    via: "gd_draw (line, dashed_line, polyline, multiline, arc, circle, ellipse, rect, polygon, colored_polygon, string, texture_rect, set_transform, and batch for many in one call), in the target node's own local space",
+    pages: ["tutorials/2d/custom_drawing_in_2d", "tutorials/2d/2d_antialiasing"],
+    // "Antialiased drawing" lands here rather than staying a gap because both
+    // halves of what the page prescribes are reachable: the per-verb
+    // antialiased parameter where 4.7 offers one, and gd_render viewport_set
+    // msaa_2d where it does not, which is the workaround the page itself names.
+    match: ["drawing", "coordinates and line width"],
   },
 ];
 
@@ -941,14 +984,6 @@ const RESIDUE_RULES: SectionRule[] = [
     tier: "T0",
     via: "gd_audio (bus_effect add/remove/set_enabled)",
     pages: ["tutorials/audio/audio_effects", "tutorials/audio/audio_buses"],
-    match: [""],
-  },
-  {
-    id: "t2:custom_draw_page",
-    kind: "action",
-    tier: "T2",
-    via: "gd_render debug_draw covers a fixed primitive set; arbitrary _draw() work needs a script",
-    pages: ["tutorials/2d/custom_drawing_in_2d"],
     match: [""],
   },
   {
@@ -1415,6 +1450,7 @@ const PHASE14_RULES: SectionRule[] = [
 export const SECTION_RULES: SectionRule[] = [
   ...CONCEPT_RULES,
   ...EXTERNAL_RULES,
+  ...PHASE24_RULES,
   ...T0_RULES,
   ...T5_RULES,
   ...T3_RULES,

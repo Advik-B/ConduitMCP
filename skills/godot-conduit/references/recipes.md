@@ -107,7 +107,31 @@ the ones that were empty. `op: "pattern_get"` hands back an `object:<n>` handle 
 elsewhere with `op: "pattern_set"`; release it with `gd_scene_object`. One call writes at most
 4096 cells and says so rather than painting a prefix; `clear` is exempt.
 
-## 9. Teach the project a verb
+## 9. Draw on a node
+
+`gd_draw` draws in the target node's own local space, which is the space its `_draw()` would
+use, so the drawing follows the node's transform, visibility and clip. `gd_render` `debug_draw`
+is the other one: a transient screen-space overlay under the scene root, with durations, and the
+only one that does 3D.
+
+1. `gd_draw` with `op: "batch"` and a `commands` list. One call, one frame; drawing a shape one
+   primitive per call is the thing `batch` exists to avoid.
+2. `replace: true` on the next `batch` to swap the whole list at once, which is how you animate
+   without a flicker between the clear and the redraw.
+3. `op: "list"` to read back what the node currently holds, `op: "clear"` to take it away again
+   along with the `ConduitCanvasDraw` child it attached.
+
+Parameters follow the engine, which is not uniform: `circle` takes `position` rather than
+`center`, and `polygon` and `colored_polygon` have no `width` and no `antialiased` at all. Those
+two are refused rather than ignored; for smooth polygon edges set `msaa_2d` through `gd_render`
+`viewport_set`, which is what the engine's own documentation recommends. `string` uses the
+project fallback font unless you name one. A drawing persists across the node's redraws, and one
+node holds at most 4096 commands.
+
+To draw at edit time instead, write a `@tool` script with a `_draw()` using `gd_script_create`:
+the drawing then belongs to the scene and is saved with it.
+
+## 10. Teach the project a verb
 
 Worth doing as soon as the same multi-call setup is replayed a third time.
 
@@ -130,7 +154,7 @@ Worth doing as soon as the same multi-call setup is replayed a third time.
 
 `example-project/phase9_tools.gd` in the Conduit repository is a working example.
 
-## 10. Export a build
+## 11. Export a build
 
 1. `gd_export_presets` to see what the project defines. An empty list means the human has to
    create one in the editor first.

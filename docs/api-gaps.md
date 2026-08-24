@@ -2307,3 +2307,101 @@ is deliberately not used that way: a per-cell history entry says what changed in
 terms a reader of the editor's history can follow, and holding two full copies
 of a large map per action trades a bound on queued calls for an unbounded one on
 memory. `clear` is the case where the whole map genuinely is the change.
+
+### CanvasItem draw calls cannot originate outside a draw pass
+
+`CanvasItem.draw_line` and its roughly thirty siblings refuse to run anywhere
+except inside `NOTIFICATION_DRAW`, so `gd_draw` cannot simply call the verb the
+caller named. Two mechanisms remain, and phase 24 measured both rather than
+picking one.
+
+`RenderingServer.canvas_item_add_*` on the target's own canvas item -- the RID
+`Node.get_canvas_item()` returns -- does work from outside a draw pass, and the
+result is already in the target's local space. Against a `Node2D` under a parent
+at `(400, 250)`, `canvas_item_add_rect` at local `(0, 0)-(60, 60)` painted
+viewport pixel `(420, 270)` and left `(20, 20)` untouched.
+
+What it does not survive is a redraw, and the four triggers do not behave alike:
+
+```
+set modulate     present-before=true  survived=true
+move parent      present-before=true  survived=true
+queue_redraw     present-before=true  survived=false
+hide then show   present-before=true  survived=false
+```
+
+Changing state on the canvas item keeps the commands; anything that actually
+redraws it discards them, with no error and no return value to inspect. Since a
+script calling `queue_redraw` is ordinary and a visibility toggle is ordinary,
+that path would lose an agent's drawing silently and at a moment nothing
+connected it to.
+
+So `gd_draw` attaches a bridge-owned `ConduitCanvasDraw` child instead and
+replays its command list from that node's own `_draw()`. As an
+identity-transform child it inherits the parent's transform, visibility and
+`clip_contents`, so the coordinates still mean what they would inside the
+target's `_draw()`, and the drawing now outlives every trigger above. One
+`Node2D` overlay serves a `Control` target too: a Control's draw origin is the
+top-left of its rect, which is exactly where a child at `(0, 0)` sits.
+
+The acceptance drives both mechanisms, so the measurement stays pinned. If a
+future engine stopped discarding the direct commands, the direct path would
+become viable and that check is the notice.
+
+### The draw verbs disagree about which parameters they take
+
+Nothing here is a gap, but it is the reason `gd_draw` refuses arguments rather
+than accepting and dropping them. In 4.7:
+
+- `draw_circle`, `draw_ellipse` and `draw_rect` take `filled`, `width` and
+  `antialiased`; `draw_line`, `draw_polyline`, `draw_multiline` and `draw_arc`
+  take `width` and `antialiased` but not `filled`.
+- `draw_polygon` and `draw_colored_polygon` take neither `width` nor
+  `antialiased`. The custom-drawing page has a whole section about this, and the
+  workaround it prescribes is 2D MSAA, which is `gd_render viewport_set` with
+  `msaa_2d` -- already in `VIEWPORT_KEYS`. That is why "Antialiased drawing"
+  grades T0 across two tools rather than one.
+- `draw_circle` names its centre `position`. `gd_render debug_draw` calls the
+  same argument `center` for its own circle, so the two tools differ; `gd_draw`
+  follows the engine, because `gd_classdb` reports the engine's name.
+
+`draw_mesh`, `draw_multimesh`, `draw_primitive`, the animation-slice pair and
+the `char`/`msdf`/`lcd` texture variants are deliberately not fronted: each
+needs a resource or a text-server detail the op set does not carry, and none is
+claimed in `coverage-map.ts`.
+
+### Custom drawing at edit time is a script, not a tool
+
+Phase 23 gave `gd_tilemap` an edit-time twin because tilemap cells are saved
+data, so painting them needs a bridge that writes the edited scene. Custom
+drawing does not repeat that: what a project saves is a `@tool` script with a
+`_draw()`, which `gd_script_create` already writes and `t1:script_logic` already
+grades. A `gd_scene_draw` twin would add a tool name without adding a capability,
+and it could not make the drawing part of the scene, which is the thing the
+"Show the drawing while editing" heading is about.
+
+That heading graded T3 on `t3:editor_ui` before phase 24, on a needle meant for
+editor panels. It is T1 now, alongside "Tools" and "Animation", which are the
+same script-authoring subject.
+
+### queue_free is not enough to retire the overlay
+
+`gd_draw clear` empties the command list and gets rid of the
+`ConduitCanvasDraw` child. Freeing it with `queue_free()` alone is a bug, and
+the shape of it is worth recording because nothing about the call site looks
+wrong.
+
+`queue_free()` deletes at the end of the frame, and `Dispatcher::drain_inbound`
+executes up to `max_commands` per frame. So a draw arriving in the same drain as
+the `clear` still finds the node by name through `get_node_or_null`, appends to
+it, and answers with a success -- and the drawing disappears when the free runs.
+A strictly request/response client never sees this, because its second request
+cannot arrive until the first has been answered; two calls issued without
+awaiting the first land in one drain and lose the second.
+
+`clear` calls `remove_child` before `queue_free`, so the next lookup misses
+whatever the timing. The acceptance issues the clear and the redraw without
+awaiting in between, and fails without the `remove_child`: the pixel comes back
+as backdrop and `list` reports zero commands held, against a call that reported
+success. That is the same silent-loss failure class that ruled out the direct
+canvas-item path, arriving by a different route.

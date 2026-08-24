@@ -142,6 +142,7 @@ impl HandlerRegistry {
         handlers.insert("gd_animation", runtime::animation::animation);
         handlers.insert("gd_physics", runtime::physics::physics);
         handlers.insert("gd_render", runtime::render::render);
+        handlers.insert("gd_draw", runtime::draw::draw);
         handlers.insert("gd_audio", runtime::audio::audio);
         handlers.insert("gd_tilemap", runtime::systems2d3d::tilemap);
         handlers.insert("gd_window", runtime::system::window);

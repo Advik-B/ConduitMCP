@@ -936,25 +936,131 @@ byte-identical: tutorial headings move T2 98 to 85, T0 389 to 401 and T3 70 to
 71, and members T0 232 to 239 for the seven TileMapLayer methods the paint ops
 front.
 
+**Phase 24: draw on a node, not beside one.** The second tool decision the
+\`### Next\` list said was nobody's yet, and the two clusters it did not take were
+closed by evidence rather than left unweighed.
+
+\`gd_render debug_draw\` could always put five primitives on a bridge-owned node
+under the scene root. The custom-drawing tutorial is about something else: a
+node drawing *itself*, in its own local space, so the drawing follows its
+transform, sits at its z-order and is clipped by its parent. An overlay parked
+at the root reaches none of that, which is what "no semantic equivalent" meant
+here. \`gd_draw\` carries the \`CanvasItem\` verbs onto the target: \`line\`,
+\`dashed_line\`, \`polyline\`, \`polyline_colors\`, \`multiline\`, \`multiline_colors\`,
+\`arc\`, \`circle\`, \`ellipse\`, \`ellipse_arc\`, \`rect\`, \`polygon\`,
+\`colored_polygon\`, \`string\`, \`texture_rect\`, \`set_transform\`, plus \`batch\`,
+\`list\` and \`clear\`. \`batch\` is load-bearing rather than a convenience: a tool
+that appended one primitive per call would be the exact defect phase 23 existed
+to fix, restated in a new place.
+
+The mechanism was measured, because the documentation does not settle it.
+\`CanvasItem.draw_*\` refuses to run outside a draw pass, so the two candidates
+were a bridge-owned child replaying a list from its own \`_draw()\`, or
+\`RenderingServer.canvas_item_add_*\` straight onto the target's own canvas item.
+The direct path works, and is already in the target's local space -- and then
+loses everything on the next redraw. The four triggers do not agree: \`modulate\`
+and a parent move keep the commands, \`queue_redraw\` and a visibility toggle
+discard them, with no error and nothing to inspect. A script calling
+\`queue_redraw\` is ordinary, so that path would lose an agent's drawing silently
+and at a moment nothing connected it to. Hence the child, which owns its own
+redraw. One \`Node2D\` overlay serves a \`Control\` target too, because a Control's
+draw origin is the top-left of its rect, exactly where a child at \`(0, 0)\` sits.
+
+The parameters are not uniform and the tool refuses rather than drops. 4.7's
+\`draw_polygon\` and \`draw_colored_polygon\` take no \`width\` and no \`antialiased\`;
+\`draw_circle\` names its centre \`position\` where \`debug_draw\` calls the same
+argument \`center\`. \`gd_draw\` follows the engine, and an argument an op does not
+have is an error naming the ones it does, because an argument silently dropped
+reads as a capability the engine does not provide.
+
+*Accepted* by \`bun run phase24\`, twenty-five checks. It is the first eval that
+reads pixels back, and it does so through verbs that already existed --
+\`get_viewport\`, \`get_texture\`, \`RenderingServer.frame_post_draw\`, \`get_image\`,
+\`get_pixel\` -- so nothing here is eval in disguise. It needs a real display,
+which is why it is not in \`ci:phases\` alongside phase6, phase18 and phase20.
+The checks are adversarial in the same way phase 23's were. The fixture puts the
+target under a parent at \`(400, 250)\`, so an implementation that kept
+\`debug_draw\`'s screen-space overlay paints the right colour and still fails; the
+same rectangle is drawn \`filled\` and unfilled and the centres must differ, so an
+implementation ignoring \`filled\` cannot pass on "the colour is present"; a batch
+with a bad second entry must leave the first undrawn rather than a prefix; and
+the rejected mechanism is driven too, so the measurement that rejected it is
+pinned from outside rather than asserted once and trusted.
+
+Two checks exist because a review found what the others could not. \`clear\`
+freed the overlay with \`queue_free\`, which deletes at the end of the frame while
+the dispatcher drains up to \`max_commands\` within it -- so a draw issued in the
+same drain still found the node by name, appended to it, answered success and
+lost the drawing. It is detached with \`remove_child\` first now, and the
+acceptance issues the two calls without awaiting in between, which fails without
+the fix. And \`set_transform\` was claimed in \`coverage-map.ts\` with nothing
+behind it: it changes where *later* commands land, and no other check put a
+shape after one, so a no-op would have passed the whole file.
+
+The regrade moves fifteen headings and corrects one that predates the phase.
+Eleven of the page's headings are the primitives and their parameters, and they
+are T0. \`Antialiased drawing\` is among them, on two tools rather than one: the
+page exists *because* some verbs lack the parameter, and the workaround it
+prescribes is 2D MSAA, which \`gd_render viewport_set\` already reaches through
+\`msaa_2d\`. \`Updating\` is T1 rather than T0, understated on purpose -- \`gd_draw\`
+redraws its own overlay so an agent never issues \`queue_redraw\`, but the
+heading's subject is the call. \`Tools\` and \`Animation\` are T1: they are about
+writing a script, which \`gd_script_create\` does. And \`Show the drawing while
+editing\` was T3 on \`t3:editor_ui\`, won by a needle meant for editor panels; its
+subject is the \`@tool\` annotation, so it is T1 with the other two -- the same
+precedence artefact phase 23 found when \`t1:node_add\` had taken two headings on
+\`"using "\`.
+
+That heading is also the reason there is no editor twin, and the asymmetry with
+phase 23 is a finding rather than an omission. Tilemap cells are saved data, so
+painting them needed a bridge that writes the edited scene. What a project saves
+of a custom drawing is a \`@tool\` script with a \`_draw()\`, which
+\`gd_script_create\` already writes. A \`gd_scene_draw\` would add a name without
+adding a capability, and could not put the drawing in the scene, which is the
+thing the heading is about.
+
+Surface 98 to 99, one tool rather than a pair. \`docs/coverage-matrix.json\`
+moves: tutorial headings T2 85 to 70, T0 401 to 413, T1 1315 to 1319 and T3 71
+to 70, and members T0 239 to 252 for the thirteen \`CanvasItem\` draw methods the
+ops front.
+
 ### Next
 
-The class reference is answered and the first tool decision has been made, so
-what is left is the rest of them. Three clusters, none of them a naming problem
-and none of them started:
+Two tool decisions are made and one cluster is smaller than it looks, so what is
+left is genuinely two, and both were weighed here rather than deferred by
+default.
 
-\`t2:gettext\` (31 headings) is an editor menu action with no scripted entry
-point. \`t2:plugin_authoring\` (27) is writing plugin code rather than driving the
-editor, which is a different kind of tool from anything here. \`t2:custom_draw\`
-(15 across two rules) is arbitrary \`_draw()\` work that needs a script. Each is a
-decision about what the tool would even be, not a gap in one that exists.
+\`t2:plugin_authoring\` (27 headings) is the larger, and its own \`via\` string is
+most of the answer: authoring a plugin is \`gd_asset_add\` for \`plugin.cfg\` plus
+\`gd_script_create\` for the \`EditorPlugin\` script, which \`t1:script_logic\` already
+grades. What has no verb is the editor-side registration each plugin performs,
+and a registration performed *from the bridge* does not persist into the user's
+project, so a verb for it would not be the thing the headings describe. The
+honest next step there is probably a regrade rather than a tool.
 
-Phase 23 leaves two of its own, both small. \`MAX_PAINT_CELLS\` is 4096 and a
-paint over it is refused rather than truncated, but nothing has measured where
-the editor's history actually begins to hurt, so the number is a defensible
-guess rather than a finding. And the paint ops are TileMapLayer-only: a GridMap
-refuses them by name, which is honest, but it means a 3D level is still written
-one cell per call. Whether 3D wants the same geometry is the same kind of tool
-decision as the three above.
+\`t2:gettext\` (31) is the largest count and the one already settled against.
+Extraction into a POT template is \`EditorNode\`'s own \`POTGenerator\`, exposed
+nowhere in \`ClassDB\` -- confirmed again against the 4.7 reference, which has
+neither \`POTGenerator\` nor \`generate_pot\`. Shipping \`pot_add\`/\`pot_remove\` over
+\`internationalization/locale/translations_pot_files\` was considered and rejected
+in \`docs/api-gaps.md\`: it manages the source list for a button nothing can
+press. Some of its headings are also miscounted as actions -- pluralisation,
+bidirectional text and the break iterator are prose about the format -- so part
+of that 31 is a grading question, not a gap.
+
+Phase 24 leaves two. \`MAX_DRAW_COMMANDS\` is 4096 by analogy with
+\`MAX_PAINT_CELLS\`, and like that number nothing has measured where a replayed
+command list actually begins to cost a frame, so it is a defensible guess rather
+than a finding. And \`draw_mesh\`, \`draw_multimesh\`, \`draw_primitive\` and the
+\`char\`/\`msdf\`/\`lcd\` variants are deliberately unfronted: each needs a resource
+or a text-server detail the op set does not carry. Neither is claimed anywhere.
+
+Phase 23 leaves two, unchanged. \`MAX_PAINT_CELLS\` has the same unmeasured
+quality, and the paint ops are TileMapLayer-only: a GridMap refuses them by
+name, which is honest, but a 3D level is still written one cell per call.
+Whether 3D wants the same geometry is a real question and a poor next phase --
+it would reuse the Bresenham and flood geometry, but GridMap headings are graded
+elsewhere, so it would move the matrix by roughly nothing.
 
 Phase 22 leaves one, and it is bounded: five properties report their element
 class in the editor's nested \`24/17:CompositorEffect\` form rather than as a bare

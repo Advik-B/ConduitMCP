@@ -80,6 +80,7 @@ Each is one tool with an `op` discriminator, in its own group so it can be dropp
 | `gd_tree_mutate` | tree | Live tree structure: `instantiate`, `add_node`, `free`, `reparent`, `change_scene`. No undo. |
 | `gd_physics` | physics | Raycasts, point and shape intersections, navigation paths and baking, world gravity and tick. `dimension` picks 2D or 3D. |
 | `gd_render` | render | Cameras, world environment, viewport settings, and debug draw of lines, circles, rects, spheres, and boxes. |
+| `gd_draw` | render | Custom 2D drawing on a `CanvasItem` in the running game: the `CanvasItem` draw verbs in the node's own local space, persisting across redraws. `batch` draws many in one call. |
 | `gd_audio` | audio | Bus list, volume, mute, solo, sends, bus effects, and `AudioStreamPlayer` transport. Works headless under the dummy driver. |
 | `gd_animation` | animation | `AnimationPlayer` transport, property tweens, runtime animation authoring, `AnimationTree` state machines, `Skeleton3D` bone poses. |
 | `gd_tilemap` | tilemap | `TileMapLayer` and `GridMap` cells, plus the paint ops: `line`, `rect`, `bucket_fill`, `scatter`, patterns and terrains. The deprecated `TileMap` node is rejected. |

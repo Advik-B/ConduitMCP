@@ -91,6 +91,7 @@ export const TOOL_GROUP_BY_NAME: Record<string, ToolGroup> = {
   gd_tree_mutate: "tree",
   gd_physics: "physics",
   gd_render: "render",
+  gd_draw: "render",
   gd_audio: "audio",
   gd_animation: "animation",
   // Both halves of the tilemap surface sit in one group, the way the handle

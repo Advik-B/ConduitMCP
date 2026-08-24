@@ -418,7 +418,7 @@ The tool surface is organised into groups. This is a parity target, not an initi
 
 **Animation (game bridge).** AnimationPlayer control (play, stop, seek, queue, speed), tween a property with easing, create animations with tracks and keyframes, AnimationTree state-machine control, and skeleton bone poses and IK.
 
-**2D and 3D systems (game bridge, and edit-time for tilemaps).** TileMap layer cells and the paint operations over them, gridmap cells, CSG operations, multimesh instancing, procedural mesh generation, canvas layers and drawing, parallax, and path and curve management. Tilemaps are the exception to the "game bridge" heading: painting tiles is something you want saved in a scene, so phase 23 gave the same op set an edit-time twin (`gd_scene_tilemap`) whose writes are undo-wrapped.
+**2D and 3D systems (game bridge, and edit-time for tilemaps).** TileMap layer cells and the paint operations over them, gridmap cells, CSG operations, multimesh instancing, procedural mesh generation, canvas layers and drawing, parallax, and path and curve management. Tilemaps are the exception to the "game bridge" heading: painting tiles is something you want saved in a scene, so phase 23 gave the same op set an edit-time twin (`gd_scene_tilemap`) whose writes are undo-wrapped. Drawing is not that exception, and phase 24 says why rather than assuming symmetry: `gd_draw` carries the `CanvasItem` draw verbs onto a node in the running game, and the edit-time form of the same thing is a `@tool` script with a `_draw()`, which `gd_script_create` already writes.
 
 **Networking (game bridge).** HTTP requests, WebSocket client, ENet multiplayer server and client lifecycle, and RPC configuration and calls.
 

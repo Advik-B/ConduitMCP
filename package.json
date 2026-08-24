@@ -36,7 +36,8 @@
     "phase20": "bun tests/evals/phase20_compute.ts",
     "phase21": "bun tests/evals/phase21_editor_logs.ts",
     "phase22": "bun tests/evals/phase22_classdb_hints.ts",
-    "phase23": "bun tests/evals/phase23_tilemap_paint.ts"
+    "phase23": "bun tests/evals/phase23_tilemap_paint.ts",
+    "phase24": "bun tests/evals/phase24_canvas_draw.ts"
   },
   "devDependencies": {
     "@modelcontextprotocol/sdk": "^1.30.0",

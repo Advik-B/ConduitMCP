@@ -4,6 +4,7 @@
 
 pub mod animation;
 pub mod audio;
+pub mod draw;
 pub mod eval;
 pub mod input;
 pub mod inspect;

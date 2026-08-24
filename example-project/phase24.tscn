@@ -1,0 +1,21 @@
+[gd_scene format=3]
+
+[node name="Phase24" type="Node2D"]
+
+[node name="Backdrop" type="ColorRect" parent="."]
+offset_right = 1152.0
+offset_bottom = 648.0
+color = Color(0, 0, 0.5, 1)
+
+[node name="Shifted" type="Node2D" parent="."]
+position = Vector2(400, 250)
+
+[node name="Target" type="Node2D" parent="Shifted"]
+
+[node name="Panel" type="Control" parent="."]
+offset_left = 700.0
+offset_top = 100.0
+offset_right = 1000.0
+offset_bottom = 400.0
+
+[node name="Bookkeeping" type="Node" parent="."]

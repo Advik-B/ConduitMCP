@@ -49,6 +49,7 @@ import { ProjectToolsRegistry, type ToolEntry } from "./tools/project-tools.ts";
 import { registerSessionTools } from "./tools/session.ts";
 import { registerGameAnimationTools } from "./tools/game-animation.ts";
 import { registerGameAudioTools } from "./tools/game-audio.ts";
+import { registerGameDrawTools } from "./tools/game-draw.ts";
 import { registerGameNetTools } from "./tools/game-net.ts";
 import { registerGamePhysicsTools } from "./tools/game-physics.ts";
 import { registerGameRenderTools } from "./tools/game-render.ts";
@@ -547,6 +548,7 @@ export function registerTools(server: McpServer, manager: BridgeManager, events:
   registerGameAnimationTools(server, manager, timeouts);
   registerGamePhysicsTools(server, manager, timeouts);
   registerGameRenderTools(server, manager, timeouts);
+  registerGameDrawTools(server, manager, timeouts);
   registerGameAudioTools(server, manager, timeouts);
   registerTilemapTools(server, manager, timeouts);
   registerGameWindowTools(server, manager, timeouts);
