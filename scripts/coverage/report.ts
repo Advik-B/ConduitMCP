@@ -850,9 +850,34 @@ engine knows about a value beyond its Variant type: five generic verbs, four
 target schemes, a value form for the one thing that is neither an object nor a
 name, and both processes able to say what went wrong.
 
-Nothing here is nominated as clearest, because what is left is a tool decision
-rather than a gap. Everything below is carried or noted rather than proposed,
-and the honest summary is that the class reference is answered.
+The class reference is answered, so what is left is a tool decision rather than
+a gap, and the first of those has now been made: **there should be a tilemap
+paint tool.** \`t2:tilemap_editor_page\` is graded T2 because "the TileMap
+editor's paint tools have no semantic equivalent; \`gd_tilemap\` writes cells
+one at a time", and that is the next phase.
+
+It divides on where the work lives, which is the thing to measure first. Line,
+Rectangle, Bucket Fill, and scattering are geometry the bridge computes over
+\`set_cell\`, with no engine API behind them. Patterns and terrains are not:
+\`TileMapLayer\` in 4.7 exposes \`set_pattern\`, \`get_pattern\`, \`map_pattern\`,
+\`set_cells_terrain_connect\`, and \`set_cells_terrain_path\`, so the two
+headings that look hardest -- premade placements, and connections handled
+automatically by autotiling -- are engine calls rather than reimplementations,
+and \`TileMapPattern\` constructs through \`gd_scene_object create\` today.
+Picker and Eraser are \`get_cell\` and \`erase_cell\` already.
+
+One design question decides the shape and is worth settling before any code.
+\`gd_tilemap\` is a game tool, and the tutorial it is graded against is an
+edit-time workflow: painting tiles is something you want saved in a scene.
+Whether that means an editor twin, the way \`gd_editor_get_logs\` mirrors the
+game's pair, or a target-based reach through the existing edit-time verbs, is
+the first thing the phase should establish rather than assume.
+
+The other large clusters stay undecided, and none of them is a naming problem
+either: \`t2:gettext\` (31 headings, an editor menu action with no scripted entry
+point), \`t2:plugin_authoring\` (27, writing plugin code rather than driving the
+editor), and \`t2:custom_draw\` (15 across two rules, arbitrary \`_draw()\` work
+that needs a script). Each is a tool decision nobody has made yet.
 
 Phase 22 leaves one of its own, and it is small and bounded: five properties
 report their element class in the editor's nested \`24/17:CompositorEffect\`
@@ -872,13 +897,6 @@ methods, which \`class:<Class>\` has made merely imprecise rather than wrong;
 fixing it means teaching \`extract-docs.ts\` to read the \`static\` marker. And
 \`CallError\`'s kind is not public in gdext 0.5.5, so every dispatch failure
 reports \`invalid_args\`; if a later gdext exposes it, the split is one function.
-
-What is left in the tutorials is not a naming problem. The largest T2 clusters
-are \`t2:gettext\` (31 headings, an editor menu action with no scripted entry
-point), \`t2:plugin_authoring\` (27, writing plugin code rather than driving the
-editor), \`t2:custom_draw\` (15 across two rules, arbitrary \`_draw()\` work that
-needs a script), and \`t2:tilemap_editor_page\` (13, paint tools with no semantic
-equivalent). Each is a tool decision rather than a grammar one.
 
 XR is deliberately absent from this list. It needs hardware and a runtime the
 bridge cannot simulate, and the honest answer is to say so rather than to ship a
