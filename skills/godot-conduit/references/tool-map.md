@@ -192,7 +192,7 @@ These keep a watching human oriented, and recover a session from a modal dialog.
 
 | Tool | Bridge | What it does |
 | --- | --- | --- |
-| `gd_classdb` | editor | Engine class reflection: `list_classes`, `class_info`, `properties`, `methods`, `signals`, `constants`, `enums`, `parents`, `exists`. `methods` reports `static` per method, which is what tells you whether `class:<Class>` can call it. Always routed to the editor, even for questions about the game. |
+| `gd_classdb` | editor | Engine class reflection: `list_classes`, `class_info`, `properties`, `methods`, `signals`, `constants`, `enums`, `parents`, `exists`. `methods` reports `static` per method, which is what tells you whether `class:<Class>` can call it. Members also carry `hint`/`hint_string` when the engine sets one: `ARRAY_TYPE` names a typed array's element class, `ENUM` lists the values a property accepts, `RANGE` gives `min,max,step`. Always routed to the editor, even for questions about the game. |
 
 Use this instead of recalling an API from memory. It answers from the exact engine build in use.
 

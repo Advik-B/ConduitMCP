@@ -791,26 +791,82 @@ screenshot rather than in \`runtime\`, which is the game group: an editor
 diagnostic gated behind the game tools would vanish in the deployment that most
 needs it.
 
+**Phase 22: the hint the reflection surface dropped.** The item the last
+\`### Next\` called clearest, and the only one of the last three that was as
+small as it looked.
+
+A member dictionary carries six keys and \`classdb.rs\` read three, so the
+element class Godot puts in an argument's property hint never reached the wire:
+\`Array[RDUniform]\` and a bare \`Array\` were one answer. \`hint\` and
+\`hint_string\` now sit beside \`type\` on arguments, returns, properties, and
+signal arguments, omitted when the engine has nothing to say.
+
+Beside \`type\` rather than folded into it, which one measurement decided. A
+composed \`Array[RDUniform]\` covers one hint kind and no more: an enum's value
+list and a range's bounds do not fit in a type name, and those are 2966 of the
+2997 hinted properties. One mechanism carries all of them, and leaving
+\`type_label\` alone keeps \`project_tools.rs\` -- which reuses it for GDScript
+tool signatures that feed a change-detection fingerprint -- out of the blast
+radius.
+
+The phase ships no \`element_type\` field, because the measurement that would
+have justified one came back the other way. A typed array of a builtin element
+could have encoded it as a Variant ordinal that only the engine's type table
+expands; it does not. All 399 \`ARRAY_TYPE\` hints on method arguments and
+returns use readable names, so a derived field would have been a second name for
+\`hint_string\`. What the measurement did find is a split: the 5 nested
+\`24/17:CompositorEffect\` forms all sit on properties, and method arguments --
+the gap this was opened for -- are 399 bare and zero nested. It also found an
+ordinal the engine emits and its own API dump does not name, which answers
+\`UNKNOWN_41\` rather than vanishing.
+
+*Accepted* by \`bun run phase22\`, headless and with \`--disable-eval\`: the two
+members the last \`### Next\` named report \`RDUniform\` and
+\`RDPipelineSpecializationConstant\`, \`Node.get_children\` names \`Node\` as its
+return element, \`process_mode\` lists its five values and \`hframes\` its
+bounds. The rest are adversarial rather than agreeable. A sweep asserts both
+populations are non-empty -- some arguments name an element class, some bare
+\`Array\` arguments name none -- which is what a bug that decorated every array
+would fail. \`Object.connect\`'s arguments must still serialise as exactly
+\`{name, type}\`, which is what makes the change additive rather than a reshape.
+The bare/nested split is pinned from both sides: no method argument may carry
+the nested form, and \`Compositor.compositor_effects\` must still arrive as
+\`24/17:CompositorEffect\`, since asserting only the first would pass against a
+handler that flattened the nested form on its way out. And the last check reads
+\`Array[X]\` out of the class reference RST and compares 23 element classes
+against the tool's answer, so the surface is graded against the engine's own
+published notation rather than against itself; that one is skipped, loudly,
+where no docs corpus resolves. It is in \`ci:phases\`: no display, no game, one
+editor.
+
+No tool was added and no rule changed, so the surface stays at 97 and every
+tier in the tables below is what phase 21 left.
+
 ### Next
 
-Nothing left on the compute page, nothing left in the class reference, and the
-editor's own output now has a tool: five generic verbs, four target schemes, a
-value form for the one thing that is neither an object nor a name, and both
-processes able to say what went wrong.
+Nothing left on the compute page, nothing left in the class reference, the
+editor's own output has a tool, and the reflection surface now reports what the
+engine knows about a value beyond its Variant type: five generic verbs, four
+target schemes, a value form for the one thing that is neither an object nor a
+name, and both processes able to say what went wrong.
 
-The clearest remaining item is the one phase 20 named second, and it is small.
-\`gd_classdb\` does not surface a method argument's property hint, so
-\`Array[RDUniform]\` and \`Array\` read the same on the tool surface, as do \`compute_pipeline_create\`'s specialization constants. Nothing
-depends on it now, but it is why a caller cannot discover an element type without
-running the call.
+Nothing here is nominated as clearest, because what is left is a tool decision
+rather than a gap. Everything below is carried or noted rather than proposed,
+and the honest summary is that the class reference is answered.
 
-Phase 21 leaves one of its own, and it is a limitation rather than a gap: an
+Phase 22 leaves one of its own, and it is small and bounded: five properties
+report their element class in the editor's nested \`24/17:CompositorEffect\`
+form rather than as a bare name, and the string is passed through as the engine
+wrote it. Rewriting it would mean inventing a form the engine does not use. No
+method argument is affected, which is why this is a note rather than an item.
+
+Phase 21 leaves one, and it is a limitation rather than a gap: an
 editor a human opened by hand has no log tool, because nothing told it to write
 a log and nothing can tell it afterwards. The bridge has nothing to read there,
 so the honest answer is \`log_unavailable\` naming the fix, which is what it
 returns.
 
-Two carried forward from the last \`### Next\`, unchanged. The per-member via
+Two more carried forward, unchanged. The per-member via
 strings in the class-reference tables say \`target: object:...\` for static
 methods, which \`class:<Class>\` has made merely imprecise rather than wrong;
 fixing it means teaching \`extract-docs.ts\` to read the \`static\` marker. And

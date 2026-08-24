@@ -14,7 +14,7 @@ export function registerClassDbTools(server: McpServer, manager: BridgeManager, 
 
   editorTool(
     "gd_classdb",
-    "Engine class reflection, selected by op. list_classes enumerates class names (filter = substring); class_info returns parent, instantiability, and member counts; properties/methods/signals/constants/enums list members; parents walks the inheritance chain; exists checks a class and optionally one method/signal/property. List ops paginate via limit/offset.",
+    "Engine class reflection, selected by op: list_classes (filter = substring); class_info (parent, instantiability, member counts); properties/methods/signals/constants/enums list members; parents walks the inheritance chain; exists checks a class and optionally one method/signal/property. Members carry hint/hint_string where the engine sets one; ARRAY_TYPE names a typed array element class.",
     {
       op: z
         .enum(["list_classes", "class_info", "properties", "methods", "signals", "constants", "enums", "parents", "exists"])

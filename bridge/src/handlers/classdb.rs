@@ -5,6 +5,7 @@
 use godot::builtin::VariantType;
 use godot::classes::ClassDb;
 use godot::prelude::*;
+use godot::register::info::PropertyHint;
 use serde_json::{json, Value};
 
 use crate::dispatcher::{FrameContext, HandlerOutcome};
@@ -81,6 +82,48 @@ pub(crate) fn type_label(dict: &VarDictionary) -> String {
     VariantType { ord: dict_i64(dict, "type") as i32 }.godot_type_name().to_string()
 }
 
+/// The engine's name for a property hint ordinal, or `None` for no hint.
+///
+/// The name comes from gdext's generated table rather than a local one, so it
+/// tracks the engine build the bridge is loaded into. An ordinal the build does
+/// not publish still gets an answer: 4.7.1 emits hint 41 on three `ArrayMesh`
+/// properties while its own `PropertyHint` enum skips 41, and reporting nothing
+/// there would hide a hint that exists.
+fn hint_name(hint_ord: i64) -> Option<String> {
+    if hint_ord == PropertyHint::NONE.ord() as i64 {
+        return None;
+    }
+    let published = i32::try_from(hint_ord).ok().and_then(PropertyHint::try_from_ord).map(|hint| hint.as_str());
+    match published {
+        Some(name) if !name.is_empty() => Some(name.to_string()),
+        _ => Some(format!("UNKNOWN_{hint_ord}")),
+    }
+}
+
+/// Add the engine's `hint` and `hint_string` to an already-built member entry.
+///
+/// Both keys are omitted when the engine has nothing to say, so an entry that
+/// gains nothing keeps its previous shape byte for byte. They are added beside
+/// `type` rather than folded into it: `type` answers one question for every
+/// member, and a hint answers a different one per kind -- an element class for
+/// `ARRAY_TYPE`, a value list for `ENUM`, bounds for `RANGE` -- which no single
+/// type string can carry.
+///
+/// The `prefix` distinguishes a method's return hint from its arguments', since
+/// both land on the one method entry.
+fn add_hint(entry: &mut Value, dict: &VarDictionary, prefix: &str) {
+    let Some(map) = entry.as_object_mut() else {
+        return;
+    };
+    if let Some(name) = hint_name(dict_i64(dict, "hint")) {
+        map.insert(format!("{prefix}hint"), json!(name));
+    }
+    let hint_string = dict_str(dict, "hint_string");
+    if !hint_string.is_empty() {
+        map.insert(format!("{prefix}hint_string"), json!(hint_string));
+    }
+}
+
 /// The `{name, type}` argument entries of a method or signal dictionary.
 /// gdext's Array conversion is strict about the element type and the engine
 /// does not document whether `args` is typed, so both shapes are accepted; a
@@ -89,7 +132,11 @@ fn args_json(dict: &VarDictionary) -> Vec<Value> {
     let Some(value) = dict.get(&GString::from("args")) else {
         return Vec::new();
     };
-    let arg_entry = |arg: &VarDictionary| json!({ "name": dict_str(arg, "name"), "type": type_label(arg) });
+    let arg_entry = |arg: &VarDictionary| {
+        let mut entry = json!({ "name": dict_str(arg, "name"), "type": type_label(arg) });
+        add_hint(&mut entry, arg, "");
+        entry
+    };
     if let Ok(typed) = value.try_to::<Array<VarDictionary>>() {
         return typed.iter_shared().map(|arg| arg_entry(&arg)).collect();
     }
@@ -156,7 +203,11 @@ fn list_properties(class: &str, no_inheritance: bool) -> Vec<Value> {
         .done()
         .iter_shared()
         .filter(|dict| dict_i64(dict, "usage") & GROUP_MARKER_USAGE == 0)
-        .map(|dict| json!({ "name": dict_str(&dict, "name"), "type": type_label(&dict) }))
+        .map(|dict| {
+            let mut entry = json!({ "name": dict_str(&dict, "name"), "type": type_label(&dict) });
+            add_hint(&mut entry, &dict, "");
+            entry
+        })
         .collect()
 }
 
@@ -167,26 +218,32 @@ fn list_methods(class: &str, no_inheritance: bool) -> Vec<Value> {
         .done()
         .iter_shared()
         .map(|dict| {
-            let return_type = dict
-                .get(&GString::from("return"))
-                .and_then(|v| v.try_to::<VarDictionary>().ok())
+            let ret = dict.get(&GString::from("return")).and_then(|v| v.try_to::<VarDictionary>().ok());
+            let return_type = ret
+                .as_ref()
                 .map(|ret| {
-                    if dict_i64(&ret, "type") == 0 && dict_str(&ret, "class_name").is_empty() {
+                    if dict_i64(ret, "type") == 0 && dict_str(ret, "class_name").is_empty() {
                         "void".to_string()
                     } else {
-                        type_label(&ret)
+                        type_label(ret)
                     }
                 })
                 .unwrap_or_else(|| "void".to_string());
             // `static` is what makes the `class:<Class>` target scheme
             // discoverable: it is the one bit that says whether a method can be
             // called without an instance.
-            json!({
+            let mut entry = json!({
                 "name": dict_str(&dict, "name"),
                 "return_type": return_type,
                 "args": args_json(&dict),
                 "static": crate::handlers::call::method_dict_is_static(&dict),
-            })
+            });
+            // A return carries a hint the same way an argument does, which is
+            // how `get_children` reports Node as its element class.
+            if let Some(ret) = ret.as_ref() {
+                add_hint(&mut entry, ret, "return_");
+            }
+            entry
         })
         .collect()
 }
@@ -321,6 +378,28 @@ mod tests {
         let past_end = paginate(items, 4, 50);
         assert_eq!(past_end["items"].as_array().unwrap().len(), 0);
         assert_eq!(past_end["has_more"], false);
+    }
+
+    #[test]
+    fn hint_name_omits_the_absent_hint() {
+        assert!(hint_name(PropertyHint::NONE.ord() as i64).is_none());
+    }
+
+    #[test]
+    fn hint_name_reads_the_engine_table() {
+        assert_eq!(hint_name(PropertyHint::ARRAY_TYPE.ord() as i64).as_deref(), Some("ARRAY_TYPE"));
+        assert_eq!(hint_name(PropertyHint::ENUM.ord() as i64).as_deref(), Some("ENUM"));
+        assert_eq!(hint_name(PropertyHint::RANGE.ord() as i64).as_deref(), Some("RANGE"));
+    }
+
+    /// 4.7.1 reports hint 41 on three `ArrayMesh` properties while omitting 41
+    /// from its own `PropertyHint` enum. Naming it `UNKNOWN_41` keeps the fact
+    /// that a hint is set, which returning `None` would throw away.
+    #[test]
+    fn hint_name_still_answers_for_an_unpublished_ordinal() {
+        assert_eq!(hint_name(41).as_deref(), Some("UNKNOWN_41"));
+        assert_eq!(hint_name(9999).as_deref(), Some("UNKNOWN_9999"));
+        assert_eq!(hint_name(-3).as_deref(), Some("UNKNOWN_-3"));
     }
 
     #[test]

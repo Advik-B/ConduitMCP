@@ -1906,6 +1906,10 @@ the coverage matrix's `### Next` rather than closed here.
 
 ### gd_classdb reports a typed array parameter as a bare Array
 
+*Closed in phase 22, which surfaced the hint the reader was dropping. The
+measurement below still describes the engine correctly; only the tool's answer
+changed. See "Phase 22".*
+
 Measured before the chain was written, because it decided a design. Asked for
 `uniform_set_create`, `gd_classdb op=methods class=RenderingDevice` answers:
 
@@ -2063,3 +2067,130 @@ editor's environment, including `CONDUIT_LOG_FILE`, so a game-side handler
 reading that variable would answer with the editor's log. The game's own pair
 resolves its path from the project setting, which is correct for a process that
 writes `user://logs/godot.log` itself.
+
+---
+
+## Phase 22: the hint the reflection surface dropped
+
+### Every member dictionary carries hint and hint_string, and the reader ignored both
+
+The gap phase 20 recorded, and it was exactly one missing read.
+`class_get_method_list`, `class_get_property_list`, and
+`class_get_signal_list` all return `PropertyInfo` dictionaries with six keys;
+`classdb.rs` read `name`, `type`, and `class_name`, so `hint` and `hint_string`
+never reached the wire. In 4.7.1:
+
+```
+uniform_set_create arg 0:
+  { "name": "uniforms", "class_name": &"", "type": 28, "hint": 31,
+    "hint_string": "RDUniform", "usage": 6 }
+compute_pipeline_create arg 1:
+  { "name": "specialization_constants", "type": 28, "hint": 31,
+    "hint_string": "RDPipelineSpecializationConstant", "usage": 6 }
+```
+
+`31` is `PROPERTY_HINT_ARRAY_TYPE` in this build. The handler names hints
+through gdext's generated table rather than a local one, because that table is
+regenerated against the engine's own API dump: the ordinals are not stable
+across engine versions, and `LAYERS_AVOIDANCE` at 37 sitting between
+`LAYERS_3D_NAVIGATION` at 12 and `FILE` at 13 shows they are not even
+contiguous within one.
+
+### The element class is already a readable name, so nothing needs decoding
+
+The question that decided the design, and the answer removed a field rather than
+adding one. A typed array of a *builtin* element could plausibly have encoded
+its element as a Variant ordinal, which only something holding the engine's type
+table could expand. It does not. Across all 1510 classes the editor registers,
+the 399 `ARRAY_TYPE` hints on method arguments and returns use 72 distinct
+`hint_string` values, and every one is a name: `RDUniform`, `Node`, and
+`Texture2D` beside `int`, `String`, `StringName`, `RID`, `Vector2i`, `Plane`,
+`NodePath`, `Transform3D`, `PackedVector2Array`, `Dictionary`, and `Array`.
+
+So the phase ships no `element_type` field. It would have been a rename of
+`hint_string` in every case the gap was opened for, and a second name for one
+value is worse than none.
+
+### Properties sometimes nest the encoding; method arguments never do
+
+The one place the two halves of the surface disagree, measured because the
+paragraph above would otherwise overstate. Of the 31 `ARRAY_TYPE` hints on
+properties, 26 are bare names and these 5 carry the editor's nested form:
+
+```
+Compositor.compositor_effects    24/17:CompositorEffect
+Font.fallbacks                   24/17:Font
+RichTextLabel.custom_effects     24/17:RichTextEffect
+Shortcut.events                  24/17:InputEvent
+GraphEdit.connections            27/0:
+```
+
+`24/17:CompositorEffect` is element type 24 (`OBJECT`), element hint 17
+(`RESOURCE_TYPE`), element hint string `CompositorEffect`; `27/0:` is a
+`Dictionary` element with no hint of its own. On method arguments and returns
+the count is 399 bare and **zero** nested, which is why the gap the
+coverage matrix named is fully closed by passing the string through, and why
+the acceptance pins that split rather than assuming it holds forever.
+
+The string is passed through as the engine wrote it. Rewriting it would mean
+inventing a form the engine does not use, and the nested grammar is the
+engine's own; a caller that meets one can read it or ignore it, but it is not
+silently reshaped into something that looks bare.
+
+### 4.7.1 emits a property hint 4.7.1 does not publish
+
+Found while deciding what to do with an unrecognised ordinal, which turned out
+not to be hypothetical. `--dump-extension-api` lists 45 `PropertyHint` values
+and their ordinals run `0..40, 42..45`: there is no 41. Three `ArrayMesh`
+properties report `"hint": 41` anyway, one of them with a payload:
+
+```
+ArrayMesh.custom_aabb        { "type": 16, "hint": 41, "hint_string": "suffix:m" }
+ArrayMesh._surfaces          { "type": 28, "hint": 41, "hint_string": "" }
+ArrayMesh._blend_shape_names { "type": 34, "hint": 41, "hint_string": "" }
+```
+
+gdext mirrors the engine faithfully here -- its `PropertyHint::try_from_ord`
+rejects 41 for the same reason -- so a reader that only reported names it could
+resolve would drop the fact that a hint is set at all. `hint_name` answers
+`UNKNOWN_41` instead. The acceptance asserts no *method* argument or return
+reaches the surface with an `UNKNOWN_` name, so the escape hatch stays an escape
+hatch rather than quietly becoming the common case.
+
+### The hint is added beside type, not folded into it
+
+`Array[RDUniform]` as a composed `type` string reads well and was rejected. It
+covers exactly one hint kind: an enum's value list
+(`"Inherit,Pausable,When Paused,Always,Disabled"`) and a range's bounds
+(`"1,16384,1"`) do not fit in a type name, so composing would have bought one
+readable case and then needed a second mechanism for the other 2966 hinted
+properties. `hint` and `hint_string` beside `type` is one mechanism for all of
+them.
+
+It also leaves `type_label` untouched, which matters beyond this file:
+`project_tools.rs` reuses it for GDScript-defined tool signatures, and those
+feed `ProjectToolsWatcher`'s fingerprint, so a change in its output would emit
+spurious `project_tools_changed` events.
+
+Both keys are omitted when the engine has nothing to say. `Object.connect`'s
+three arguments still serialise as `{name, type}` exactly as before, which is
+what makes the change additive; the acceptance checks that shape directly rather
+than trusting it.
+
+### RESOURCE_TYPE duplicates class_name, in all 697 cases
+
+Worth recording because it looks like new information and is not. Every
+`RESOURCE_TYPE` hint on a property has `hint_string == class_name`, so
+`Sprite2D.texture` reported `Texture2D` before this phase and reports it twice
+now. Nothing is dropped and nothing is gained; the pass-through is uniform
+rather than special-cased, because a reader that suppressed the redundant case
+would have to know which hints are redundant, and that is a judgement the engine
+does not publish.
+
+### No method parameter in 4.7.1 is a typed Dictionary
+
+Checked before building anything for it. `PROPERTY_HINT_DICTIONARY_TYPE` (38)
+appears on zero method arguments and returns across all 1510 classes. On
+properties it carries a `key;value` payload, as on `DPITexture.color_map`
+(`"Color;Color"`) and `GraphEdit.type_names` (`"int;String"`). The pass-through
+carries both without a dictionary-specific path, and none was written.
