@@ -24,6 +24,7 @@ pub mod script;
 pub mod shader;
 pub mod session;
 pub mod support;
+pub mod tilemap;
 pub mod translations;
 pub mod ui;
 pub mod wiring;

@@ -23,6 +23,7 @@ pub mod objects;
 pub mod runtime;
 pub mod signals;
 pub mod target;
+pub mod tilemap;
 
 type HandlerFn = fn(&Value, &FrameContext) -> HandlerOutcome;
 
@@ -110,6 +111,7 @@ impl HandlerRegistry {
         handlers.insert("gd_editor_quit", editor::session::editor_quit);
         handlers.insert("gd_classdb", classdb::classdb);
         handlers.insert("gd_scene_object", objects::object_tool);
+        handlers.insert("gd_scene_tilemap", editor::tilemap::scene_tilemap);
         HandlerRegistry { handlers }
     }
 
@@ -373,6 +375,19 @@ mod tests {
         assert!(!HandlerRegistry::game().tool_names().contains(&"gd_scene_object"));
         assert!(HandlerRegistry::editor().tool_names().contains(&"gd_scene_object"));
         assert!(!HandlerRegistry::editor().tool_names().contains(&"gd_object"));
+    }
+
+    #[test]
+    fn the_tilemap_tool_is_named_for_its_bridge() {
+        // The same paint ops on both processes, under the two names the
+        // gd_object / gd_scene_object pair already established. A single name
+        // could not serve both: the broker routes one tool to one bridge, so
+        // the name is what says whether the cells being painted are the running
+        // game's or the scene the editor will save.
+        assert!(HandlerRegistry::game().tool_names().contains(&"gd_tilemap"));
+        assert!(!HandlerRegistry::game().tool_names().contains(&"gd_scene_tilemap"));
+        assert!(HandlerRegistry::editor().tool_names().contains(&"gd_scene_tilemap"));
+        assert!(!HandlerRegistry::editor().tool_names().contains(&"gd_tilemap"));
     }
 
     #[test]

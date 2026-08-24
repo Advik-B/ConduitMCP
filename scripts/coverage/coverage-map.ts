@@ -21,12 +21,28 @@ export interface CoverageRule {
   note?: string;
 }
 
+/**
+ * One tilemap claim as the two rules it really is: the game bridge serves it as
+ * `gd_tilemap` and the editor bridge as `gd_scene_tilemap`, from one shared
+ * handler (bridge/src/handlers/tilemap.rs).
+ */
+function tilemapPair(ops: string[], classes: string[], members: string[]): CoverageRule[] {
+  return [
+    { tool: "gd_tilemap", ops, classes, members, side: "runtime" },
+    { tool: "gd_scene_tilemap", ops, classes, members, side: "editor" },
+  ];
+}
+
 export const T0_COVERAGE: CoverageRule[] = [
-  {
-    tool: "gd_tilemap",
-    ops: ["get_cell", "set_cell", "erase_cell", "used_cells", "used_rect", "clear"],
-    classes: ["TileMapLayer"],
-    members: [
+  // The tilemap surface is one op set behind two names (phase 23), so each
+  // class is claimed twice: `via` is a single tool name, and a member's runtime
+  // via is gd_tilemap while its edit-time via is gd_scene_tilemap. Writing one
+  // `side: "both"` rule would have to name one of them and be wrong about the
+  // other half, which is the gd_node_call / gd_scene_node_call situation.
+  ...tilemapPair(
+    ["get_cell", "set_cell", "erase_cell", "used_cells", "used_rect", "clear"],
+    ["TileMapLayer"],
+    [
       "set_cell",
       "erase_cell",
       "clear",
@@ -36,15 +52,30 @@ export const T0_COVERAGE: CoverageRule[] = [
       "get_used_cells",
       "get_used_rect",
     ],
-    side: "runtime",
-  },
-  {
-    tool: "gd_tilemap",
-    ops: ["get_cell", "set_cell", "erase_cell", "used_cells", "clear"],
-    classes: ["GridMap"],
-    members: ["set_cell_item", "get_cell_item", "get_cell_item_orientation", "get_used_cells", "clear"],
-    side: "runtime",
-  },
+  ),
+  // The paint ops. Only half of them appear here: line, rect, bucket_fill and
+  // scatter are geometry the bridge computes over set_cell and front no engine
+  // member at all, so they claim none. get_surrounding_cells is listed because
+  // the editor half calls it to find the cells a terrain edit may re-tile, not
+  // because an op exposes it.
+  ...tilemapPair(
+    ["pattern_get", "pattern_set", "terrain_connect", "terrain_path", "fix_invalid_tiles"],
+    ["TileMapLayer"],
+    [
+      "get_pattern",
+      "set_pattern",
+      "map_pattern",
+      "set_cells_terrain_connect",
+      "set_cells_terrain_path",
+      "fix_invalid_tiles",
+      "get_surrounding_cells",
+    ],
+  ),
+  ...tilemapPair(
+    ["get_cell", "set_cell", "erase_cell", "used_cells", "clear"],
+    ["GridMap"],
+    ["set_cell_item", "get_cell_item", "get_cell_item_orientation", "get_used_cells", "clear"],
+  ),
   {
     tool: "gd_animation",
     ops: ["play", "pause", "stop", "seek", "queue", "set_speed", "state", "list"],

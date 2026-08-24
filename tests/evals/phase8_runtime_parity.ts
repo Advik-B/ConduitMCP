@@ -391,6 +391,29 @@ async function runTileChecks(): Promise<void> {
     `grid cell (1,0,2) item=${gridGet.item}, used=${gridUsed.total_count}`,
   );
   await call("gd_tilemap", { op: "erase_cell", node_path: "/root/Phase8/World3D/Grid", coords: [1, 0, 2] });
+
+  // Phase 23's paint ops on the game half. The same shared geometry the editor
+  // twin uses, so this is the check that the two bridges agree; what differs is
+  // that a running game has no editor history, which the response has to say
+  // rather than leave the caller to assume.
+  const line = await call("gd_tilemap", {
+    op: "line",
+    node_path: "/root/Phase8/Tiles",
+    from: [0, 0],
+    to: [4, 2],
+    source_id: 0,
+  });
+  const lineCells = await call("gd_tilemap", { op: "used_cells", node_path: "/root/Phase8/Tiles", limit: 64 });
+  const painted = (lineCells.items ?? [])
+    .map((cell: any) => `${cell.coords.x},${cell.coords.y}`)
+    .sort()
+    .join(" ");
+  record(
+    "tilemap_paint_line_is_not_undoable_in_a_game",
+    line.changed_count === 5 && line.undoable === false && painted === "0,0 1,1 2,1 3,2 4,2",
+    `line wrote ${line.changed_count} cells (${painted}) with undoable=${line.undoable}`,
+  );
+  await call("gd_tilemap", { op: "clear", node_path: "/root/Phase8/Tiles" });
 }
 
 async function runRenderChecks(): Promise<void> {

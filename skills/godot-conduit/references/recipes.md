@@ -85,7 +85,29 @@ Step 4 is not optional. Runtime writes vanish when the game exits.
 Use `gd_file_move` rather than a raw file operation when relocating it later: it carries the
 `.uid` sidecar so existing references survive.
 
-## 8. Teach the project a verb
+## 8. Paint a tilemap
+
+Use `gd_scene_tilemap` when the tiles belong in a saved scene and `gd_tilemap` when they belong
+to the running game. Same ops, and only the edit-time one is undoable.
+
+1. `gd_scene_open`, then `gd_scene_tilemap` with `op: "rect"` or `"line"` and a `source_id` /
+   `atlas_coords` naming the tile. One call writes the whole shape; `op: "paint"` takes an
+   explicit `cells` list when the layout is not a shape, and each entry may carry its own tile.
+2. `op: "bucket_fill"` to flood inside what you just drew. It is bounded by `region`, or by the
+   layer's used rect when you omit it, so give it a `region` on an empty layer.
+3. `op: "terrain_connect"` with `terrain_set` and `terrain` when the TileSet has terrains: the
+   engine picks the tiles and also re-tiles neighbours, and the response's `changed` list is what
+   actually moved rather than what you asked for.
+4. `op: "scatter"` with a `seed` for decoration. The same seed gives the same cells, so a layout
+   is reproducible.
+5. `gd_scene_save`.
+
+Every edit-time write is one undo action, so `gd_undo` restores the exact prior cells, including
+the ones that were empty. `op: "pattern_get"` hands back an `object:<n>` handle you can paste
+elsewhere with `op: "pattern_set"`; release it with `gd_scene_object`. One call writes at most
+4096 cells and says so rather than painting a prefix; `clear` is exempt.
+
+## 9. Teach the project a verb
 
 Worth doing as soon as the same multi-call setup is replayed a third time.
 
@@ -108,7 +130,7 @@ Worth doing as soon as the same multi-call setup is replayed a third time.
 
 `example-project/phase9_tools.gd` in the Conduit repository is a working example.
 
-## 9. Export a build
+## 10. Export a build
 
 1. `gd_export_presets` to see what the project defines. An empty list means the human has to
    create one in the editor first.

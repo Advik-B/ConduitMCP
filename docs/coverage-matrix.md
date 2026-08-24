@@ -43,9 +43,9 @@ evals, and a deployment that takes that option loses every T2 capability outrigh
 
 | | count |
 |---|---|
-| Tools registered, all flags on | 102 |
-| Tools registered, default flags | 97 |
-| Distinct capabilities, counting `(tool, op)` pairs | 221 |
+| Tools registered, all flags on | 103 |
+| Tools registered, default flags | 98 |
+| Distinct capabilities, counting `(tool, op)` pairs | 247 |
 | Off unless explicitly enabled | `gd_editor_eval`, `gd_editor_pixel_click`, `gd_editor_pixel_drag`, `gd_editor_pixel_move`, `gd_editor_window_info` |
 
 `gd_debug` alone carries nine ops, so tool count understates the surface; the
@@ -88,9 +88,9 @@ denominator. 937 of 2924 in-scope headings are concepts.
 
 | Surface | T0 | T1 | T2 | T3 | T4 | T5 | total |
 |---|---|---|---|---|---|---|---|
-| Best of both bridges | 232 (1.5%) | 15158 (98.5%) | - | - | - | - | 15390 |
-| Runtime bridge | 164 (1.1%) | 11766 (76.5%) | 3460 (22.5%) | - | - | - | 15390 |
-| Editor bridge | 97 (0.6%) | 15293 (99.4%) | - | - | - | - | 15390 |
+| Best of both bridges | 239 (1.6%) | 15151 (98.4%) | - | - | - | - | 15390 |
+| Runtime bridge | 171 (1.1%) | 11759 (76.4%) | 3460 (22.5%) | - | - | - | 15390 |
+| Editor bridge | 117 (0.8%) | 15273 (99.2%) | - | - | - | - | 15390 |
 
 **0.0% of the documented engine API has no semantic path.** The
 editor bridge is now the better of the two (0.0% at T2 versus 22.5%),
@@ -102,7 +102,7 @@ By class kind:
 
 | Class kind | T0 | T1 | T2 | T3 | T4 | T5 | total |
 |---|---|---|---|---|---|---|---|
-| node | 74 (1.5%) | 4898 (98.5%) | - | - | - | - | 4972 |
+| node | 81 (1.6%) | 4891 (98.4%) | - | - | - | - | 4972 |
 | object | 55 (1.5%) | 3731 (98.5%) | - | - | - | - | 3786 |
 | resource | 18 (0.5%) | 3457 (99.5%) | - | - | - | - | 3475 |
 | singleton | 85 (2.7%) | 3072 (97.3%) | - | - | - | - | 3157 |
@@ -115,14 +115,14 @@ surface cannot name.
 
 431 pages across 30 areas, swept exhaustively at heading level:
 3381 headings, 457 in excluded areas, 937 conceptual, leaving
-**1987 discrete actions**, of which **283 (14.2%) are T2 or worse**.
+**1987 discrete actions**, of which **271 (13.6%) are T2 or worse**.
 
 | Docs area | T0 | T1 | T2 | T3 | T4 | T5 | actions | concepts |
 |---|---|---|---|---|---|---|---|---|
 | getting_started/first_2d_game | 13 | 11 | - | - | - | - | 24 | 5 |
 | getting_started/first_3d_game | 9 | 25 | 1 | 1 | - | - | 36 | 5 |
 | getting_started/step_by_step | 14 | 11 | - | - | - | - | 25 | 13 |
-| tutorials/2d | 4 | 118 | 28 | 2 | - | - | 152 | 24 |
+| tutorials/2d | 16 | 118 | 15 | 3 | - | - | 152 | 24 |
 | tutorials/3d | 15 | 336 | - | 4 | - | - | 355 | 92 |
 | tutorials/animation | 5 | 67 | - | 2 | - | - | 74 | 33 |
 | tutorials/assets_pipeline | 72 | 33 | 4 | - | - | - | 109 | 15 |
@@ -341,11 +341,10 @@ it, largest first.
 | Tier | Headings | Pages | Why nothing semantic reaches it |
 |---|---|---|---|
 | T5 | 111 | 16 | no tool; requires XR hardware and a runtime the bridge cannot simulate |
-| T3 | 41 | 15 | gd_editor_ui (tier-2 control-tree driving); no semantic tool exists |
+| T3 | 42 | 16 | gd_editor_ui (tier-2 control-tree driving); no semantic tool exists |
 | T2 | 31 | 6 | gd_translations registers and remaps translations; extracting strings into a POT template is an editor menu action with no scripted entry point (docs/api-gaps.md) |
 | T2 | 27 | 9 | gd_editor_plugin enables and disables; authoring a plugin is gd_asset_add for plugin.cfg plus gd_script_create for the EditorPlugin script, and its editor-side registration has no dedicated verb |
 | T3 | 18 | 7 | gd_editor_ui; the project manager is a separate editor mode with no semantic surface |
-| T2 | 13 | 1 | the TileMap editor's paint tools have no semantic equivalent; gd_tilemap writes cells one at a time |
 | T2 | 8 | 2 | gd_render debug_draw covers line, circle, rect, sphere, and box only; arbitrary _draw() work needs a script |
 | T2 | 7 | 1 | gd_render debug_draw covers a fixed primitive set; arbitrary _draw() work needs a script |
 | T2 | 7 | 4 | gd_translations registers translations, remaps, and the fallback and test locale; POT extraction and the text-shaping tutorials have no semantic verb |
@@ -770,61 +769,137 @@ editor.
 No tool was added and no rule changed, so the surface stays at 97 and every
 tier in the tables below is what phase 21 left.
 
+**Phase 23: paint a tilemap in one call, at edit time.** The first tool
+decision the last `### Next` said was nobody's yet, and the only one of the
+recent phases whose regrade came out larger than its implementation.
+
+`gd_tilemap` wrote one cell per call, so the TileMap editor's Line, Rectangle
+and Bucket Fill had no semantic equivalent: geometry an agent reimplemented, and
+then spent a round trip per cell on. The paint ops close that -- `paint`,
+`line`, `rect`, `bucket_fill`, `scatter`, `pattern_get`, `pattern_set`,
+`terrain_connect`, `terrain_path`, `fix_invalid_tiles` -- and the split the
+nomination predicted held: the geometry is the bridge's, computed engine-free
+and unit-tested against Bresenham without an engine, while patterns and
+terrains, the two headings that looked hardest, are single engine calls.
+
+The design question the nomination left open turned out to be foreclosed rather
+than open. The broker routes one tool name to one bridge, and the `target`
+grammar picks an object inside a process after the bridge is already chosen, so
+"reach the edited scene through the existing verbs" was never available: it
+means looping `gd_scene_node_call set_cell`, which is the graded gap restated.
+So `gd_scene_tilemap` is a twin, under the `gd_object` / `gd_scene_object`
+precedent, over one shared handler.
+
+The twin earns something the reach structurally cannot, and that is the argument
+for it rather than convenience. `editor/properties.rs` refuses to undo-wrap
+`gd_scene_node_call` because an arbitrary method call has no inverse. A paint op
+has one: it reads every cell it is about to touch, applies, reads them again,
+and records the difference as a do/undo pair. Two measurements shaped that.
+`set_pattern` pastes rather than replaces, so a pattern-based undo would restore
+every occupied cell and silently leave painted every cell that was empty
+before -- the acceptance paints over a deliberate mix so that regression fails
+rather than passes. And `set_cells_terrain_connect` changes cells nobody named:
+connecting one cell re-tiles its side neighbours, so the snapshot covers the
+named cells plus one ring from `get_surrounding_cells`, and the response reports
+what changed rather than what was asked for.
+
+One documented-looking hazard measured the other way. The class reference says
+`set_cell` defers the layer's update to the end of the frame, which would make
+`bucket_fill`'s default bounds and the terrain fit read a stale map. It does
+not: what is deferred is the rendering, physics and navigation internals built
+from the cells, not the cells, so `update_internals()` is called nowhere and
+claimed nowhere. The acceptance pins it from outside anyway, because a future
+engine that made it real would produce a silent wrong answer.
+
+*Accepted* by `bun run phase23`, headless, one editor, `--disable-eval`, so it
+is in `ci:phases`. Thirty-two checks, and the fixture is graded before anything is
+graded against it: `set_cells_terrain_connect` against a TileSet with no terrain
+set does nothing and returns nothing, so every terrain assertion would pass on
+an empty fixture -- phase 21's silent-wrong-file failure in a new costume. The
+fixture's sixteen tiles carry the sixteen distinct side-bit combinations and all
+sixteen are read back, because a TileSet whose tiles are interchangeable is
+precisely the one that makes a broken terrain call look like a working one. A
+line is compared against Bresenham computed in the runner rather than against
+the tool; a bucket fill must stop at a drawn ring and must be refused when its
+origin is outside its bounds; a seeded scatter must reproduce exactly and a
+different seed must not; undo must bring back both the occupied cells and the
+empty ones; a terrain edit must change cells the call did not name, and undo
+must restore those too; and the painted cells must survive `gd_scene_save` and a
+reopen from disk, which is what edit-time painting is for.
+
+Two of those checks exist because a review found what the others could not see.
+Every edit-time write records one queued method pair per changed cell and is
+capped at 4096 so one action cannot queue an unbounded number of them -- and
+routing `clear` through that path made it refuse any layer over about 64x64,
+an ordinary level, while the game half's `clear` took it. `clear` records a
+`tile_map_data` property pair instead, one entry whatever the size, and the
+acceptance clears a 70x70 layer and undoes it. The same review found the cap
+being checked against a terrain op's named cells while the recorded list is
+those cells plus a ring; it is checked against the recorded list now. `bun run phase8` is
+the second acceptance, extended rather than replaced: the same ops against the
+running game, reporting `undoable: false`.
+
+The regrade is the larger half, and it is a split rather than a tier bump.
+`t2:tilemap_editor_page` claimed thirteen headings on the strength of matching
+its whole page, and only nine of them were about painting. `Rendering`,
+`Physics` and `Navigation` are TileMapLayer inspector groups that fell past
+`t1:node_property` because their one-word titles carry none of its keywords, so
+they were graded "eval only" while being plain properties; they are T1 now.
+`Opening the TileMap editor` is an editor panel, so it is T3. Meanwhile two
+headings the nomination assumed were in the cluster were not: `t1:node_add` won
+scattering and terrains on the substring `"using "`, which is the precedence
+artefact `section-rules.ts`'s own header warns about, and both are T0 now.
+
+One heading was deliberately not claimed. `pattern_get` and `pattern_set` cover
+the TileMapLayer half of "Saving and loading premade tile placements using
+patterns" -- make a pattern from a selection, paste one elsewhere -- but the
+heading's subject is saving patterns into the TileSet's Patterns tab, which is
+`TileSet.add_pattern` and belongs to `gd_resource_call`. It stays T1, with a
+`via` that names both halves, rather than becoming a T0 claim resting on one of
+them.
+
+Surface 97 to 98. Unlike the last two phases, `docs/coverage-matrix.json` is not
+byte-identical: tutorial headings move T2 98 to 85, T0 389 to 401 and T3 70 to
+71, and members T0 232 to 239 for the seven TileMapLayer methods the paint ops
+front.
+
 ### Next
 
-Nothing left on the compute page, nothing left in the class reference, the
-editor's own output has a tool, and the reflection surface now reports what the
-engine knows about a value beyond its Variant type: five generic verbs, four
-target schemes, a value form for the one thing that is neither an object nor a
-name, and both processes able to say what went wrong.
+The class reference is answered and the first tool decision has been made, so
+what is left is the rest of them. Three clusters, none of them a naming problem
+and none of them started:
 
-The class reference is answered, so what is left is a tool decision rather than
-a gap, and the first of those has now been made: **there should be a tilemap
-paint tool.** `t2:tilemap_editor_page` is graded T2 because "the TileMap
-editor's paint tools have no semantic equivalent; `gd_tilemap` writes cells
-one at a time", and that is the next phase.
+`t2:gettext` (31 headings) is an editor menu action with no scripted entry
+point. `t2:plugin_authoring` (27) is writing plugin code rather than driving the
+editor, which is a different kind of tool from anything here. `t2:custom_draw`
+(15 across two rules) is arbitrary `_draw()` work that needs a script. Each is a
+decision about what the tool would even be, not a gap in one that exists.
 
-It divides on where the work lives, which is the thing to measure first. Line,
-Rectangle, Bucket Fill, and scattering are geometry the bridge computes over
-`set_cell`, with no engine API behind them. Patterns and terrains are not:
-`TileMapLayer` in 4.7 exposes `set_pattern`, `get_pattern`, `map_pattern`,
-`set_cells_terrain_connect`, and `set_cells_terrain_path`, so the two
-headings that look hardest -- premade placements, and connections handled
-automatically by autotiling -- are engine calls rather than reimplementations,
-and `TileMapPattern` constructs through `gd_scene_object create` today.
-Picker and Eraser are `get_cell` and `erase_cell` already.
+Phase 23 leaves two of its own, both small. `MAX_PAINT_CELLS` is 4096 and a
+paint over it is refused rather than truncated, but nothing has measured where
+the editor's history actually begins to hurt, so the number is a defensible
+guess rather than a finding. And the paint ops are TileMapLayer-only: a GridMap
+refuses them by name, which is honest, but it means a 3D level is still written
+one cell per call. Whether 3D wants the same geometry is the same kind of tool
+decision as the three above.
 
-One design question decides the shape and is worth settling before any code.
-`gd_tilemap` is a game tool, and the tutorial it is graded against is an
-edit-time workflow: painting tiles is something you want saved in a scene.
-Whether that means an editor twin, the way `gd_editor_get_logs` mirrors the
-game's pair, or a target-based reach through the existing edit-time verbs, is
-the first thing the phase should establish rather than assume.
+Phase 22 leaves one, and it is bounded: five properties report their element
+class in the editor's nested `24/17:CompositorEffect` form rather than as a bare
+name, and the string is passed through as the engine wrote it. Rewriting it
+would mean inventing a form the engine does not use. No method argument is
+affected, which is why this is a note rather than an item.
 
-The other large clusters stay undecided, and none of them is a naming problem
-either: `t2:gettext` (31 headings, an editor menu action with no scripted entry
-point), `t2:plugin_authoring` (27, writing plugin code rather than driving the
-editor), and `t2:custom_draw` (15 across two rules, arbitrary `_draw()` work
-that needs a script). Each is a tool decision nobody has made yet.
+Phase 21 leaves one, and it is a limitation rather than a gap: an editor a human
+opened by hand has no log tool, because nothing told it to write a log and
+nothing can tell it afterwards. The bridge has nothing to read there, so the
+honest answer is `log_unavailable` naming the fix, which is what it returns.
 
-Phase 22 leaves one of its own, and it is small and bounded: five properties
-report their element class in the editor's nested `24/17:CompositorEffect`
-form rather than as a bare name, and the string is passed through as the engine
-wrote it. Rewriting it would mean inventing a form the engine does not use. No
-method argument is affected, which is why this is a note rather than an item.
-
-Phase 21 leaves one, and it is a limitation rather than a gap: an
-editor a human opened by hand has no log tool, because nothing told it to write
-a log and nothing can tell it afterwards. The bridge has nothing to read there,
-so the honest answer is `log_unavailable` naming the fix, which is what it
-returns.
-
-Two more carried forward, unchanged. The per-member via
-strings in the class-reference tables say `target: object:...` for static
-methods, which `class:<Class>` has made merely imprecise rather than wrong;
-fixing it means teaching `extract-docs.ts` to read the `static` marker. And
-`CallError`'s kind is not public in gdext 0.5.5, so every dispatch failure
-reports `invalid_args`; if a later gdext exposes it, the split is one function.
+Two more carried forward, unchanged. The per-member via strings in the
+class-reference tables say `target: object:...` for static methods, which
+`class:<Class>` has made merely imprecise rather than wrong; fixing it means
+teaching `extract-docs.ts` to read the `static` marker. And `CallError`'s kind is
+not public in gdext 0.5.5, so every dispatch failure reports `invalid_args`; if
+a later gdext exposes it, the split is one function.
 
 XR is deliberately absent from this list. It needs hardware and a runtime the
 bridge cannot simulate, and the honest answer is to say so rather than to ship a

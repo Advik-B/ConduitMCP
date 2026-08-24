@@ -123,6 +123,7 @@ const EXPECTED_TOOLS = [
   "gd_scene_save",
   "gd_scene_save_all",
   "gd_scene_signal",
+  "gd_scene_tilemap",
   "gd_scene_tree_get",
   "gd_screenshot",
   "gd_script_attach",
@@ -193,9 +194,20 @@ describe("tool definitions", () => {
   // polling for errors must not consume the log stream -- and they mirror
   // gd_screenshot -> gd_editor_screenshot rather than inventing a shape. The
   // ceiling again lands on the exact new count.
+  //
+  // Phase 23 moves it to 98, and this one is a twin rather than a new
+  // capability. gd_tilemap could only ever write one cell per call, so the
+  // TileMap editor's paint tools had no semantic equivalent; the paint ops
+  // close that on both bridges. The editor half has to be its own registration
+  // because the broker routes one tool name to one bridge -- a target grammar
+  // cannot reach the edited scene from a game tool -- and it earns something
+  // the generic reach structurally cannot: a paint op knows which cells it
+  // touched and what was in them, so it records a real do/undo pair where
+  // gd_scene_node_call must report undoable: false. The ceiling again lands on
+  // the exact new count.
   test("the tool surface stays within the revised section 7.1 budget", () => {
     expect(registrations.length).toBeGreaterThanOrEqual(40);
-    expect(registrations.length).toBeLessThanOrEqual(97);
+    expect(registrations.length).toBeLessThanOrEqual(98);
   });
 
   test("every tool name is gd_-prefixed and unique", () => {
@@ -300,6 +312,7 @@ describe("tool definitions", () => {
       "gd_scene_node_set_property",
       "gd_scene_instantiate",
       "gd_scene_signal",
+      "gd_scene_tilemap",
       "gd_node_group",
       "gd_autoload",
       "gd_input_map",

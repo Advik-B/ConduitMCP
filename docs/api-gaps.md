@@ -2194,3 +2194,116 @@ appears on zero method arguments and returns across all 1510 classes. On
 properties it carries a `key;value` payload, as on `DPITexture.color_map`
 (`"Color;Color"`) and `GraphEdit.type_names` (`"int;String"`). The pass-through
 carries both without a dictionary-specific path, and none was written.
+
+## Phase 23: painting a tilemap
+
+### TileMapLayer's deferred update does not defer the cell map
+
+The 4.7 class reference says `set_cell` "does not trigger a direct update of the
+**TileMapLayer**, the update will be done at the end of the frame as usual
+(unless you call `update_internals()`)". That reads like a hazard for any op
+that writes cells and then reads back something derived from them, which is
+`bucket_fill` (its default bounds are the layer's used rect) and the terrain ops
+(they fit tiles against the current terrain state).
+
+Measured before writing around it, and the deferral does not reach the cell map.
+Inside one call, with no `update_internals()` in between:
+
+```
+used_rect before:                 [P: (0, 0), S: (0, 0)]
+set_cell((5, 5), 0, (0, 0), 0)
+used_rect immediately after:      [P: (5, 5), S: (1, 1)]
+used_rect after update_internals: [P: (5, 5), S: (1, 1)]
+get_cell_source_id((5, 5)):       0
+```
+
+What is deferred is the rendering, physics and navigation internals the layer
+builds *from* the cells, not the cells. So `handlers/tilemap.rs` calls
+`update_internals()` nowhere, and does not claim it in `coverage-map.ts`. The
+acceptance still pins the behaviour from the outside
+(`a_fill_sees_cells_written_by_the_previous_call`), because this is a
+documented-looking hazard that a future engine version could make real, and a
+silent wrong answer is what it would produce.
+
+### set_cells_terrain_connect changes cells the caller did not name
+
+Documented ("This function might update neighboring tiles if needed to create
+correct terrain transitions") and worth measuring exactly, because it decides
+how much state an undo action has to capture.
+
+Connecting a single cell at (0,0), with two neighbours already holding tiles:
+
+```
+(0, 0): empty       -> atlas (3, 0)     the named cell
+(1, 0): atlas (0,0) -> atlas (0, 1)     not named
+(0, 1): atlas (0,0) -> atlas (0, 2)     not named
+```
+
+`ignore_empty_terrains` makes no difference to the extent; both values produce
+the same three changes. Clearing the middle of a painted 3x3 block re-tiles all
+four of its side neighbours.
+
+Terrain matching only consults immediate neighbours, so one ring is provably
+enough, and `get_surrounding_cells()` is the engine's own answer for which cells
+those are under the layer's tile shape (four in `TERRAIN_MODE_MATCH_SIDES`,
+eight with corners). `handlers::tilemap::affected` snapshots the named cells
+plus that ring, and the response reports the cells that actually differ rather
+than the cells that were requested -- the two are different lists, and reporting
+the request would have hidden the autotiling entirely.
+
+### set_pattern cannot serve as an undo half
+
+`set_pattern` pastes: cells absent from the pattern are left as they are. So an
+undo built from "capture a pattern of the region, paste it back" restores every
+cell that held a tile and silently leaves painted every cell that was empty
+before the paint. The editor half therefore records a per-cell do/undo pair
+(`set_cell` or `erase_cell` per direction) rather than a pattern round trip, and
+the acceptance paints over a deliberate mix of occupied and empty cells so a
+regression to the pattern form fails rather than passes.
+
+### PlaceholderTexture2D backs a TileSetAtlasSource with no rendering device
+
+`example-project/phase23_tileset.tres` needs an atlas source, which needs a
+`Texture2D`, and a PNG would need an `.import` sidecar and a real import pass.
+`PlaceholderTexture2D` carries an explicit `size` and reports its dimensions
+without a rendering device, so `TileSetAtlasSource.get_atlas_grid_size()`
+resolves and `create_tile` works in a headless run with no display. That is what
+lets the fixture be one hand-authored text file, and what lets `phase23` sit in
+`ci:phases`.
+
+### EditorUndoRedoManager.commit_action(false) records without re-executing
+
+The paint ops apply their write first (the engine has to run the terrain fitting
+before anyone knows which cells changed), then record it. `commit_action`
+defaults to executing the queued do-methods, which would paint a second time.
+`commit_action_ex().execute(false).done()` registers the action on the history
+without running the do half, which is the shape this needs: the write has
+happened, the history just has to know how to reverse and repeat it.
+
+### tile_map_data is the whole cell map, and it is what makes clear undoable
+
+Every other edit-time write records one queued `set_cell`/`erase_cell` pair per
+changed cell, which is bounded by `MAX_PAINT_CELLS` (4096) so one undo action
+cannot queue an unbounded number of them. Routing `clear` through that path made
+it refuse any layer over roughly 64x64 -- an ordinary level -- while the game
+half's `clear` accepted the same layer, so one op set would have disagreed with
+itself on real input.
+
+`TileMapLayer.tile_map_data` is a `PackedByteArray` holding the entire cell map,
+and assigning it back restores every cell exactly:
+
+```
+4900 cells painted        -> tile_map_data is 58802 bytes
+clear()                   -> 0 cells
+tile_map_data = saved     -> 4900 cells, (3, 4) back to source 0 atlas (0, 0)
+```
+
+So `clear` records one `add_do_property` / `add_undo_property` pair on that
+property instead of 4900 method pairs. It is not subject to the paint cap, and
+the acceptance clears a 70x70 layer and undoes it to prove both halves.
+
+The same property would work as a general undo mechanism for every paint op, and
+is deliberately not used that way: a per-cell history entry says what changed in
+terms a reader of the editor's history can follow, and holding two full copies
+of a large map per action trades a bound on queued calls for an unbounded one on
+memory. `clear` is the case where the whole map genuinely is the change.

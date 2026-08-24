@@ -1,9 +1,16 @@
 //! TileMapLayer and GridMap cell access behind one tool (section 8 "2D and 3D
-//! systems", phase 8 scope: cells). The target kind is discriminated by the
-//! resolved node's class, not an argument; the deprecated TileMap node is
-//! rejected with a pointer to TileMapLayer (docs/api-gaps.md).
+//! systems", phase 8 scope: cells; phase 23 adds the paint ops). The target
+//! kind is discriminated by the resolved node's class, not an argument; the
+//! deprecated TileMap node is rejected with a pointer to TileMapLayer
+//! (docs/api-gaps.md).
+//!
+//! The paint ops live in `handlers::tilemap` because the editor bridge serves
+//! the same set under `gd_scene_tilemap`; only the undo half differs. They are
+//! TileMapLayer-only: Line and Bucket Fill over a 3D grid would be a different
+//! geometry with a different meaning, so a GridMap says so rather than
+//! quietly doing nothing.
 
-use godot::builtin::{Aabb, Vector2i, Vector3, Vector3i};
+use godot::builtin::{Aabb, Vector3, Vector3i};
 use godot::classes::{GridMap, TileMapLayer};
 use godot::prelude::*;
 use serde_json::{json, Value};
@@ -11,6 +18,10 @@ use serde_json::{json, Value};
 use crate::dispatcher::{FrameContext, HandlerOutcome};
 use crate::handlers::classdb::paginate;
 use crate::handlers::runtime::support::{optional_u64, require_str, resolve_node};
+use crate::handlers::tilemap::{
+    self, cell_in_region, cell_json, is_paint_op, parse_ivec2, parse_region_2d, read_cell,
+    unknown_op, CellPos,
+};
 use crate::protocol::BridgeError;
 use crate::variant_json::variant_to_json;
 
@@ -36,42 +47,21 @@ pub fn tilemap(args: &Value, _ctx: &FrameContext) -> HandlerOutcome {
     })())
 }
 
-fn unknown_op(op: &str) -> BridgeError {
-    BridgeError::InvalidArgs(format!(
-        "unknown op '{op}'; expected get_cell, set_cell, erase_cell, used_cells, used_rect, or clear"
-    ))
-}
-
 fn tilemap_op(mut layer: Gd<TileMapLayer>, op: &str, args: &Value) -> Result<Value, BridgeError> {
+    if is_paint_op(op) || op == "pattern_get" {
+        return tilemap::run_direct(&mut layer, op, args);
+    }
     match op {
-        "get_cell" => {
-            let (x, y) = parse_cell_2d(args)?;
-            Ok(tile_cell(&layer, Vector2i::new(x, y)))
-        }
+        "get_cell" => Ok(cell_json(&read_cell(&layer, parse_cell_2d(args)?))),
         "set_cell" => {
-            let (x, y) = parse_cell_2d(args)?;
-            let coords = Vector2i::new(x, y);
-            let source_id = args.get("source_id").and_then(Value::as_i64).unwrap_or(0) as i32;
-            let atlas = match args.get("atlas_coords") {
-                Some(value) => {
-                    let (ax, ay) = parse_ivec2(value, "atlas_coords")?;
-                    Vector2i::new(ax, ay)
-                }
-                None => Vector2i::ZERO,
-            };
-            let alternative =
-                args.get("alternative_tile").and_then(Value::as_i64).unwrap_or(0) as i32;
-            layer
-                .set_cell_ex(coords)
-                .source_id(source_id)
-                .atlas_coords(atlas)
-                .alternative_tile(alternative)
-                .done();
-            Ok(tile_cell(&layer, coords))
+            let coords = parse_cell_2d(args)?;
+            let cell = tilemap::Cell { coords, tile: tilemap::parse_tile(args)? };
+            tilemap::write_cell(&mut layer, &cell);
+            Ok(cell_json(&read_cell(&layer, coords)))
         }
         "erase_cell" => {
-            let (x, y) = parse_cell_2d(args)?;
-            layer.erase_cell(Vector2i::new(x, y));
+            let coords = parse_cell_2d(args)?;
+            layer.erase_cell(Vector2i::new(coords.0, coords.1));
             Ok(json!({ "erased": true }))
         }
         "used_cells" => {
@@ -79,10 +69,9 @@ fn tilemap_op(mut layer: Gd<TileMapLayer>, op: &str, args: &Value) -> Result<Val
             let cells: Vec<Value> = layer
                 .get_used_cells()
                 .iter_shared()
-                .filter(|coords| {
-                    region.is_none_or(|r| cell_in_region_2d((coords.x, coords.y), r))
-                })
-                .map(|coords| tile_cell(&layer, coords))
+                .map(|coords| (coords.x, coords.y))
+                .filter(|coords| region.is_none_or(|r| cell_in_region(*coords, r)))
+                .map(|coords| cell_json(&read_cell(&layer, coords)))
                 .collect();
             Ok(paginate(cells, limit(args), offset(args)))
         }
@@ -95,19 +84,12 @@ fn tilemap_op(mut layer: Gd<TileMapLayer>, op: &str, args: &Value) -> Result<Val
     }
 }
 
-fn tile_cell(layer: &Gd<TileMapLayer>, coords: Vector2i) -> Value {
-    let source_id = layer.get_cell_source_id(coords);
-    let atlas = layer.get_cell_atlas_coords(coords);
-    json!({
-        "coords": { "x": coords.x, "y": coords.y },
-        "source_id": source_id,
-        "atlas_coords": { "x": atlas.x, "y": atlas.y },
-        "alternative_tile": layer.get_cell_alternative_tile(coords),
-        "empty": source_id == -1,
-    })
-}
-
 fn gridmap_op(mut grid: Gd<GridMap>, op: &str, args: &Value) -> Result<Value, BridgeError> {
+    if is_paint_op(op) || op == "pattern_get" {
+        return Err(BridgeError::InvalidArgs(format!(
+            "op '{op}' is a TileMapLayer paint op; a GridMap has cells but no tile geometry, atlas, pattern, or terrain. Use set_cell for each cell"
+        )));
+    }
     match op {
         "get_cell" => {
             let (x, y, z) = parse_cell_3d(args)?;
@@ -190,7 +172,7 @@ fn offset(args: &Value) -> u64 {
     optional_u64(args, "offset").unwrap_or(0)
 }
 
-fn parse_cell_2d(args: &Value) -> Result<(i32, i32), BridgeError> {
+fn parse_cell_2d(args: &Value) -> Result<CellPos, BridgeError> {
     let coords = args
         .get("coords")
         .ok_or_else(|| BridgeError::InvalidArgs("'coords' is required".into()))?;
@@ -202,22 +184,6 @@ fn parse_cell_3d(args: &Value) -> Result<(i32, i32, i32), BridgeError> {
         .get("coords")
         .ok_or_else(|| BridgeError::InvalidArgs("'coords' is required".into()))?;
     parse_ivec3(coords, "coords")
-}
-
-fn parse_ivec2(value: &Value, name: &str) -> Result<(i32, i32), BridgeError> {
-    if let Some(items) = value.as_array() {
-        if items.len() == 2
-            && let (Some(x), Some(y)) = (items[0].as_i64(), items[1].as_i64())
-        {
-            return Ok((x as i32, y as i32));
-        }
-    } else if let Some(obj) = value.as_object()
-        && let (Some(x), Some(y)) =
-            (obj.get("x").and_then(Value::as_i64), obj.get("y").and_then(Value::as_i64))
-    {
-        return Ok((x as i32, y as i32));
-    }
-    Err(BridgeError::InvalidArgs(format!("'{name}' must be [x, y] or {{x, y}} integers")))
 }
 
 fn parse_ivec3(value: &Value, name: &str) -> Result<(i32, i32, i32), BridgeError> {
@@ -240,24 +206,7 @@ fn parse_ivec3(value: &Value, name: &str) -> Result<(i32, i32, i32), BridgeError
     Err(BridgeError::InvalidArgs(format!("'{name}' must be [x, y, z] or {{x, y, z}} integers")))
 }
 
-type Region2 = (i32, i32, i32, i32);
 type Region3 = ((i32, i32, i32), (i32, i32, i32));
-
-fn parse_region_2d(args: &Value) -> Result<Option<Region2>, BridgeError> {
-    let Some(region) = args.get("region") else {
-        return Ok(None);
-    };
-    let obj = region
-        .as_object()
-        .ok_or_else(|| BridgeError::InvalidArgs("'region' must be {x, y, w, h}".into()))?;
-    let get = |key: &str| {
-        obj.get(key)
-            .and_then(Value::as_i64)
-            .map(|n| n as i32)
-            .ok_or_else(|| BridgeError::InvalidArgs(format!("'region.{key}' must be an integer")))
-    };
-    Ok(Some((get("x")?, get("y")?, get("w")?, get("h")?)))
-}
 
 fn parse_region_3d(args: &Value) -> Result<Option<Region3>, BridgeError> {
     let Some(region) = args.get("region") else {
@@ -272,11 +221,6 @@ fn parse_region_3d(args: &Value) -> Result<Option<Region3>, BridgeError> {
     Ok(Some((parse_ivec3(position, "region.position")?, parse_ivec3(size, "region.size")?)))
 }
 
-fn cell_in_region_2d(cell: (i32, i32), region: Region2) -> bool {
-    let (x, y, w, h) = region;
-    cell.0 >= x && cell.0 < x + w && cell.1 >= y && cell.1 < y + h
-}
-
 fn cell_in_region_3d(cell: (i32, i32, i32), region: Region3) -> bool {
     let ((x, y, z), (w, h, d)) = region;
     cell.0 >= x && cell.0 < x + w && cell.1 >= y && cell.1 < y + h && cell.2 >= z && cell.2 < z + d
@@ -288,10 +232,7 @@ mod tests {
     use serde_json::json;
 
     #[test]
-    fn ivec_parsers_accept_both_forms() {
-        assert_eq!(parse_ivec2(&json!([2, 3]), "coords").unwrap(), (2, 3));
-        assert_eq!(parse_ivec2(&json!({ "x": -1, "y": 5 }), "coords").unwrap(), (-1, 5));
-        assert!(parse_ivec2(&json!([2.5, 3]), "coords").is_err());
+    fn ivec3_parser_accepts_both_forms() {
         assert_eq!(parse_ivec3(&json!([1, 0, 2]), "coords").unwrap(), (1, 0, 2));
         assert_eq!(parse_ivec3(&json!({ "x": 1, "y": 0, "z": 2 }), "coords").unwrap(), (1, 0, 2));
         assert!(parse_ivec3(&json!([1, 0]), "coords").is_err());
@@ -299,13 +240,6 @@ mod tests {
 
     #[test]
     fn region_filters_are_half_open() {
-        let region = (0, 0, 4, 2);
-        assert!(cell_in_region_2d((0, 0), region));
-        assert!(cell_in_region_2d((3, 1), region));
-        assert!(!cell_in_region_2d((4, 0), region));
-        assert!(!cell_in_region_2d((0, 2), region));
-        assert!(!cell_in_region_2d((-1, 0), region));
-
         let region = ((0, 0, 0), (2, 2, 2));
         assert!(cell_in_region_3d((1, 1, 1), region));
         assert!(!cell_in_region_3d((2, 0, 0), region));

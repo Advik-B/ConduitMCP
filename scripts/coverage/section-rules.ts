@@ -296,6 +296,35 @@ const T0_RULES: SectionRule[] = [
     match: ["using tilemaps", "gridmap", "placing tiles", "painting tiles"],
   },
   {
+    // Phase 23. Before it, the TileMap editor's paint tools genuinely had no
+    // semantic equivalent: gd_tilemap wrote one cell per call, so Line and
+    // Bucket Fill were geometry an agent had to reimplement and then spend a
+    // round trip per cell on. Scattering, and the terrain connections the page
+    // calls autotiling, were graded T1 by two generic rules that won them on
+    // the substring "using " rather than on anything about tilemaps.
+    //
+    // Page-scoped and matched on the tool names themselves, because the needles
+    // that identify these headings ("paint", "line", "selection") are ordinary
+    // words elsewhere. The patterns heading is deliberately not here: see
+    // t1:tilemap_patterns.
+    id: "t0:tilemap_paint",
+    kind: "action",
+    tier: "T0",
+    via: "gd_tilemap / gd_scene_tilemap (paint, line, rect, bucket_fill, scatter, terrain_connect, terrain_path, fix_invalid_tiles, get_cell as the picker, source_id -1 as the eraser)",
+    pages: ["tutorials/2d/using_tilemaps"],
+    match: [
+      "paint",
+      "selection",
+      "line",
+      "rectangle",
+      "bucket fill",
+      "picker",
+      "eraser",
+      "terrains",
+      "missing tiles",
+    ],
+  },
+  {
     id: "t0:audio_bus",
     kind: "action",
     tier: "T0",
@@ -545,6 +574,7 @@ const T3_RULES: SectionRule[] = [
       "project manager",
       "script editor",
       "interaction mode",
+      "opening the tilemap editor",
       "select mode",
       "selection visibility",
       "camera override",
@@ -722,6 +752,18 @@ const T2_RULES: SectionRule[] = [
 
 /** Reachable generically through reflection, with no dedicated verb. */
 const T1_RULES: SectionRule[] = [
+  {
+    // Sub-headings of "Multiple TileMapLayers and settings", listing the
+    // TileMapLayer inspector groups. They fell into the old whole-page T2 rule
+    // only because their one-word titles carry none of t1:node_property's
+    // keywords, so they were graded "eval only" while being plain properties.
+    id: "t1:tilemap_layer_properties",
+    kind: "action",
+    tier: "T1",
+    via: "gd_scene_node_set_property / gd_node_set_property on TileMapLayer",
+    pages: ["tutorials/2d/using_tilemaps"],
+    match: ["rendering", "physics", "navigation"],
+  },
   {
     // Corrected in phase 18, by reading all six heading bodies rather than by
     // matching method names. The rule used to grade them T5 on the strength of
@@ -907,14 +949,6 @@ const RESIDUE_RULES: SectionRule[] = [
     tier: "T2",
     via: "gd_render debug_draw covers a fixed primitive set; arbitrary _draw() work needs a script",
     pages: ["tutorials/2d/custom_drawing_in_2d"],
-    match: [""],
-  },
-  {
-    id: "t2:tilemap_editor_page",
-    kind: "action",
-    tier: "T2",
-    via: "the TileMap editor's paint tools have no semantic equivalent; gd_tilemap writes cells one at a time",
-    pages: ["tutorials/2d/using_tilemaps", "tutorials/2d/using_tilesets"],
     match: [""],
   },
   {
@@ -1305,6 +1339,21 @@ const PHASE14_RULES: SectionRule[] = [
     tier: "T1",
     via: "gd_scene_node_set_property and gd_node_call on the GI nodes; VoxelGI.bake is a method, and SDFGI, reflection probe, occlusion and lightmap quality settings are node and environment properties",
     match: ["lightmap", "bake", "baking", "occlusion culling", "occludee", "voxelgi", "voxel gi", "sdfgi", "reflection probe", "global illumination"],
+  },
+  {
+    // Not T0, and the distinction is the point. gd_scene_tilemap pattern_get
+    // and pattern_set cover the TileMapLayer half of this heading -- make a
+    // pattern from a selection, paste one somewhere else -- but the heading's
+    // actual subject is saving patterns into the TileSet's Patterns tab, which
+    // is TileSet.add_pattern and belongs to gd_resource_call. Claiming T0 on
+    // the strength of covering one half is exactly what this audit exists to
+    // catch.
+    id: "t1:tilemap_patterns",
+    kind: "action",
+    tier: "T1",
+    via: "gd_resource_call on TileSet (add_pattern, get_pattern) to persist one; gd_scene_tilemap pattern_get / pattern_set to make and place one",
+    pages: ["tutorials/2d/using_tilemaps"],
+    match: ["patterns"],
   },
   {
     id: "t1:tileset_authoring",

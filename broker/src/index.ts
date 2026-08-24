@@ -52,7 +52,7 @@ import { registerGameAudioTools } from "./tools/game-audio.ts";
 import { registerGameNetTools } from "./tools/game-net.ts";
 import { registerGamePhysicsTools } from "./tools/game-physics.ts";
 import { registerGameRenderTools } from "./tools/game-render.ts";
-import { registerGameTilemapTools } from "./tools/game-tilemap.ts";
+import { registerTilemapTools } from "./tools/tilemap.ts";
 import { registerGameTreeTools } from "./tools/game-tree.ts";
 import { registerGameWindowTools } from "./tools/game-window.ts";
 import { registerObjectTools } from "./tools/objects.ts";
@@ -548,7 +548,7 @@ export function registerTools(server: McpServer, manager: BridgeManager, events:
   registerGamePhysicsTools(server, manager, timeouts);
   registerGameRenderTools(server, manager, timeouts);
   registerGameAudioTools(server, manager, timeouts);
-  registerGameTilemapTools(server, manager, timeouts);
+  registerTilemapTools(server, manager, timeouts);
   registerGameWindowTools(server, manager, timeouts);
   registerGameTreeTools(server, manager, timeouts);
   // Networking reaches outside the machine on the agent's behalf: eval-class

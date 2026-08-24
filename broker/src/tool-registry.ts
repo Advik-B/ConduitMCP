@@ -93,7 +93,13 @@ export const TOOL_GROUP_BY_NAME: Record<string, ToolGroup> = {
   gd_render: "render",
   gd_audio: "audio",
   gd_animation: "animation",
+  // Both halves of the tilemap surface sit in one group, the way the handle
+  // pair does: the group spans both bridges and belongs to neither. Dropping
+  // `tilemap` drops painting everywhere, which is the honest meaning of the
+  // flag; leaving the editor twin in `scene` would make `-tilemap` claim to
+  // remove a capability it left reachable.
   gd_tilemap: "tilemap",
+  gd_scene_tilemap: "tilemap",
   gd_window: "window",
 
   gd_http_request: "net",

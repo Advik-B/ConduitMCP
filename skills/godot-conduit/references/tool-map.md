@@ -82,7 +82,8 @@ Each is one tool with an `op` discriminator, in its own group so it can be dropp
 | `gd_render` | render | Cameras, world environment, viewport settings, and debug draw of lines, circles, rects, spheres, and boxes. |
 | `gd_audio` | audio | Bus list, volume, mute, solo, sends, bus effects, and `AudioStreamPlayer` transport. Works headless under the dummy driver. |
 | `gd_animation` | animation | `AnimationPlayer` transport, property tweens, runtime animation authoring, `AnimationTree` state machines, `Skeleton3D` bone poses. |
-| `gd_tilemap` | tilemap | `TileMapLayer` and `GridMap` cells. The deprecated `TileMap` node is rejected. |
+| `gd_tilemap` | tilemap | `TileMapLayer` and `GridMap` cells, plus the paint ops: `line`, `rect`, `bucket_fill`, `scatter`, patterns and terrains. The deprecated `TileMap` node is rejected. |
+| `gd_scene_tilemap` | tilemap | The same ops against the edited scene, each write one undo action. Use this one when the tiles should end up in a saved scene. |
 | `gd_window` | window | Window geometry and mode, display server identity, OS info, locale. Setters are accepted no-ops headless and the result is echoed back. |
 
 ## Networking (net)
