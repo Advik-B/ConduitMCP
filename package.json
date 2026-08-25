@@ -12,7 +12,7 @@
     "coverage": "bun scripts/coverage/report.ts",
     "coverage:check": "bun scripts/coverage/report.ts --check",
     "typecheck": "tsc --noEmit && tsc --noEmit -p broker",
-    "ci:phases": "bun run handshake && bun run stress && bun run phase3 && bun run phase4 && bun run phase7 && bun run phase8 && bun run phase9 && bun run phase10 && bun run phase13 && bun run phase14 && bun run phase15 && bun run phase16 && bun run phase17 && bun run phase19 && bun run phase21 && bun run phase22 && bun run phase23 && bun run addon && bun run engine",
+    "ci:phases": "bun run handshake && bun run stress && bun run phase3 && bun run phase4 && bun run phase7 && bun run phase8 && bun run phase9 && bun run phase10 && bun run phase13 && bun run phase14 && bun run phase15 && bun run phase16 && bun run phase17 && bun run phase19 && bun run phase21 && bun run phase22 && bun run phase23 && bun run phase25 && bun run addon && bun run engine",
     "handshake": "bun tests/evals/startup_handshake.ts",
     "addon": "bun tests/evals/addon_install.ts",
     "engine": "bun tests/evals/engine_install.ts",
@@ -37,7 +37,8 @@
     "phase21": "bun tests/evals/phase21_editor_logs.ts",
     "phase22": "bun tests/evals/phase22_classdb_hints.ts",
     "phase23": "bun tests/evals/phase23_tilemap_paint.ts",
-    "phase24": "bun tests/evals/phase24_canvas_draw.ts"
+    "phase24": "bun tests/evals/phase24_canvas_draw.ts",
+    "phase25": "bun tests/evals/phase25_registration.ts"
   },
   "devDependencies": {
     "@modelcontextprotocol/sdk": "^1.30.0",

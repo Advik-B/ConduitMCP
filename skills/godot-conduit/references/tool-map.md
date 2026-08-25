@@ -127,7 +127,7 @@ the human's undo stack stays coherent. Paths are relative to the edited scene ro
 
 | Tool | Group | What it does |
 | --- | --- | --- |
-| `gd_script_create` | script | Writes a GDScript file from an `extends` template or literal source. Overwrites. Does not compile-check. |
+| `gd_script_create` | script | Writes a GDScript file from an `extends` template or literal source. Overwrites. Does not compile-check. Fails with a bare `FAILED` if the parent directory does not exist; create it the same way as for `gd_asset_add`. |
 | `gd_script_validate` | script | Reloads a script through the engine and reports compile diagnostics with line numbers. No game launch. |
 | `gd_script_attach` | script | Attaches an existing script to an edited-scene node, undo-wrapped. |
 | `gd_script_detach` | script | Removes the attached script. |
@@ -157,7 +157,7 @@ Not undo-wrapped: these write `project.godot` or act on editor state directly.
 
 | Tool | Group | What it does |
 | --- | --- | --- |
-| `gd_asset_add` | assets | Writes base64 bytes to a project path and waits for the import to settle. Returns the imported type and `uid://`. |
+| `gd_asset_add` | assets | Writes base64 bytes to a project path and waits for the import to settle. Returns the imported type and `uid://`. Fails if the parent directory does not exist; create it first with `gd_scene_node_call` on `class:DirAccess`, method `make_dir_recursive_absolute`. |
 | `gd_asset_reimport` | assets | Reimports an asset after its import settings changed. |
 | `gd_import_settings` | assets | Reads (`op=get`) or writes (`op=set`) an asset's `.import` options, reimporting after a write unless `reimport=false`. An option the asset does not already have is an error, not a silent insert. |
 | `gd_file_move` | files | Moves or renames a file, carrying its `.uid` sidecar so `uid://` references survive. Plain `res://` references are not rewritten. |

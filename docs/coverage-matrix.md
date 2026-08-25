@@ -79,7 +79,7 @@ Excluded from the tutorial sweep, by area and reason:
 Within the areas that remain, a heading is classified as an **action** or a
 **concept**. "Adding a camera" is an action; "Why use HTTP?" is prose that
 explains rather than instructs, and grading it would inflate both numerator and
-denominator. 937 of 2924 in-scope headings are concepts.
+denominator. 949 of 2924 in-scope headings are concepts.
 
 ## Result: the class reference
 
@@ -114,13 +114,13 @@ surface cannot name.
 ## Result: the tutorials
 
 431 pages across 30 areas, swept exhaustively at heading level:
-3381 headings, 457 in excluded areas, 937 conceptual, leaving
-**1987 discrete actions**, of which **255 (12.8%) are T2 or worse**.
+3381 headings, 457 in excluded areas, 949 conceptual, leaving
+**1975 discrete actions**, of which **194 (9.8%) are T2 or worse**.
 
 | Docs area | T0 | T1 | T2 | T3 | T4 | T5 | actions | concepts |
 |---|---|---|---|---|---|---|---|---|
 | getting_started/first_2d_game | 13 | 11 | - | - | - | - | 24 | 5 |
-| getting_started/first_3d_game | 9 | 25 | 1 | 1 | - | - | 36 | 5 |
+| getting_started/first_3d_game | 9 | 26 | - | 1 | - | - | 36 | 5 |
 | getting_started/step_by_step | 14 | 11 | - | - | - | - | 25 | 13 |
 | tutorials/2d | 28 | 122 | - | 2 | - | - | 152 | 24 |
 | tutorials/3d | 15 | 336 | - | 4 | - | - | 355 | 92 |
@@ -129,15 +129,15 @@ surface cannot name.
 | tutorials/audio | 22 | 27 | - | - | - | - | 49 | 7 |
 | tutorials/editor | 17 | 14 | - | 36 | - | - | 67 | 23 |
 | tutorials/export | 87 | - | - | - | - | - | 87 | 46 |
-| tutorials/i18n | 8 | 4 | 32 | - | - | - | 44 | 7 |
+| tutorials/i18n | 19 | 14 | 4 | - | - | - | 37 | 14 |
 | tutorials/inputs | 8 | 22 | - | - | - | - | 30 | 23 |
 | tutorials/io | - | 53 | - | - | - | - | 53 | 13 |
 | tutorials/navigation | 32 | 23 | - | - | - | - | 55 | 7 |
 | tutorials/networking | 25 | 6 | - | - | - | - | 31 | 8 |
 | tutorials/physics | 15 | 73 | - | - | - | - | 88 | 62 |
-| tutorials/plugins | 5 | - | 28 | 8 | - | 4 | 45 | 9 |
+| tutorials/plugins | 5 | 24 | 1 | 8 | - | 4 | 42 | 12 |
 | tutorials/rendering | 1 | 55 | - | - | - | - | 56 | 26 |
-| tutorials/scripting | 28 | 260 | 5 | 11 | - | - | 304 | 306 |
+| tutorials/scripting | 28 | 263 | - | 11 | - | - | 302 | 308 |
 | tutorials/shaders | - | 57 | - | 2 | - | - | 59 | 169 |
 | tutorials/ui | 6 | 110 | - | 4 | - | - | 120 | 11 |
 | tutorials/xr | 3 | 10 | - | - | - | 111 | 124 | 33 |
@@ -342,11 +342,9 @@ it, largest first.
 |---|---|---|---|
 | T5 | 111 | 16 | no tool; requires XR hardware and a runtime the bridge cannot simulate |
 | T3 | 41 | 15 | gd_editor_ui (tier-2 control-tree driving); no semantic tool exists |
-| T2 | 31 | 6 | gd_translations registers and remaps translations; extracting strings into a POT template is an editor menu action with no scripted entry point (docs/api-gaps.md) |
-| T2 | 27 | 9 | gd_editor_plugin enables and disables; authoring a plugin is gd_asset_add for plugin.cfg plus gd_script_create for the EditorPlugin script, and its editor-side registration has no dedicated verb |
 | T3 | 18 | 7 | gd_editor_ui; the project manager is a separate editor mode with no semantic surface |
-| T2 | 7 | 4 | gd_translations registers translations, remaps, and the fallback and test locale; POT extraction and the text-shaping tutorials have no semantic verb |
-| T2 | 5 | 3 | gd_import_settings reads and writes .import options, but these need an import plugin or a dialog-authored sub-resource; gd_editor_eval only |
+| T2 | 4 | 2 | gd_import_settings reads and writes the .import sidecar's [params]; these need `_subresources` (present in 4.7 but unmeasured), the [remap] importer key, or a file the Advanced Import Settings dialog writes; gd_editor_eval only |
+| T2 | 4 | 1 | gd_translations registers and remaps translations; extracting strings into a POT template is an editor menu action with no scripted entry point (docs/api-gaps.md) |
 | T5 | 4 | 1 | no tool; 3D gizmo authoring is an editor-plugin surface with no runtime equivalent |
 | T3 | 3 | 1 | gd_editor_ui; the theme editor's preview and item-management panels, as distinct from the Theme resource they edit |
 | T3 | 2 | 1 | gd_editor_ui; LightmapGI has no methods at all in the 4.7 reference, so Bake Lightmaps is a plugin toolbar button with no scriptable equivalent |
@@ -354,6 +352,7 @@ it, largest first.
 | T3 | 2 | 1 | gd_editor_ui; the graph editor's own interface, as distinct from the VisualShader resource it edits |
 | T3 | 1 | 1 | gd_editor_ui; an editor window layout, with no resource behind it |
 | T3 | 1 | 1 | gd_editor_ui; the animation editor's own timeline, as distinct from the Animation resource it edits |
+| T2 | 1 | 1 | gd_script_create writes the EditorScript, but running one is an editor menu action; gd_editor_eval is the equivalent |
 
 ## Classes with the most unreachable members
 
@@ -949,29 +948,102 @@ moves: tutorial headings T2 85 to 70, T0 401 to 413, T1 1315 to 1319 and T3 71
 to 70, and members T0 239 to 252 for the thirteen `CanvasItem` draw methods the
 ops front.
 
+**Phase 25: measure whether the last T2 clusters are gaps.** No tool. The
+`### Next` list above suspected two of the four remaining T2 rules of
+overstating what was missing, so this phase read all 70 headings they held and
+graded each on its body. 61 moved and 9 stayed. Its own acceptance,
+`bun run phase25`, exists because a regrade can ship without a check, and the
+criterion would then be "the numbers moved".
+
+The load-bearing finding is that `gd_editor_plugin` goes through
+`EditorInterface::set_plugin_enabled`, so enabling instantiates the plugin
+script and runs its `_enter_tree` -- which phase 15's marker fixture has shown
+since phase 15, and which is exactly where these pages put
+`add_import_plugin` and `add_autoload_singleton`. The registration has no
+*dedicated* verb, and that is not the same as unreached: `gd_asset_add` writes
+`plugin.cfg`, `gd_script_create` writes the scripts, and the engine performs
+the registration itself. It persists too, because the project's own plugin does
+it -- the specific objection the old backstop raised. The runner walks the
+`import_plugins` tutorial end to end to show the registration is real and not
+merely executed: it authors the plugin with the tools, enables it, adds a file
+with an extension only that plugin recognises, reimports, and reads the sidecar
+back. `importer` is the plugin's own name, the `[params]` carry the option the
+plugin declared, and an artifact exists, so an implementation where enabling
+only wrote a settings key would leave the file unclaimed and fail.
+
+Two headings on those pages need none of that argument. "A custom node" in 4.7
+does not call `add_custom_type`: it is a `class_name` script with an `@icon`
+annotation, which the page says "automatically register[s] the node in the
+Create New Node dialog", and the visual shader page states outright that no
+`plugin.cfg` is needed. Both are `gd_script_create`.
+
+The 61 did not move on one lever, which is the whole defense. 39 went to T1: 18
+to plugin authoring, 9 to the translation API the i18n pages present by name
+(`tr`, `tr_n`, `String.format`, and the four `Control` properties the
+bidirectional heading lists), 6 to `@tool` script authoring on a page filed
+under plugins that never mentions `plugin.cfg`. 10 went to T0, each naming its
+own mechanism in its own body -- "the pseudolocalization properties that can be
+configured through project settings", the Import dock options on a `.csv`, and
+"Loading a messages file in Godot", which is Localization > Translations >
+Add..., the same action `t0:translation_registration` already graded T0 one
+page over. 12 stopped being actions: six are the gettext command-line tools
+(`msginit`, `msgmerge`, `msgfmt`), host programs the engine is not running
+for, on the precedent `external:video` set for ffmpeg.
+
+Six of the 70 were pure precedence artefacts, and the fix was scoping rather
+than judgment: unscoped, `t2:gettext`'s needle `placeholder` had won headings
+about adding cylinders in the 3D tutorial, script-template placeholders, and
+GDScript format specifiers. This is the third phase running to find one --
+phase 23 on `"using "`, phase 24 on the editor-panel needles.
+
+What stayed is stated as precisely as what moved. The four POT headings are the
+gap `docs/api-gaps.md` already settled against, unchanged. "Running one-off
+scripts using EditorScript" is T2 by definition rather than omission: running
+arbitrary code once in the editor is what `gd_editor_eval` is. And four import
+headings stayed for two newly separated reasons -- `_subresources` is a real
+`ResourceImporterScene` property in 4.7 that no measurement has confirmed is
+writable, and "Using animation libraries" is not a `[params]` value at all but
+the `[remap] importer` key, which `write_import_settings` does not touch. The
+runner drives that refusal, so the rows that did not move are pinned from
+outside too, the way phase 24 drove the mechanism it had rejected.
+
+Surface 99, unchanged. `docs/coverage-matrix.json` moves: tutorial headings T2
+70 to 9, T0 413 to 424, T1 1319 to 1357, and the action denominator 1987 to
+1975 as twelve headings became prose. T3 and T5 are untouched, and no member row
+moves, because no tool shipped.
+
 ### Next
 
-Two tool decisions are made and one cluster is smaller than it looks, so what is
-left is genuinely two, and both were weighed here rather than deferred by
-default.
+The tutorial sweep has 9 headings left at T2, and after this phase each one
+names a specific thing rather than a page.
 
-`t2:plugin_authoring` (27 headings) is the larger, and its own `via` string is
-most of the answer: authoring a plugin is `gd_asset_add` for `plugin.cfg` plus
-`gd_script_create` for the `EditorPlugin` script, which `t1:script_logic` already
-grades. What has no verb is the editor-side registration each plugin performs,
-and a registration performed *from the bridge* does not persist into the user's
-project, so a verb for it would not be the thing the headings describe. The
-honest next step there is probably a regrade rather than a tool.
+`t2:import_authoring` (4) is the only cluster with an open question. Three of
+its headings are `_subresources`, a documented `ResourceImporterScene`
+`Dictionary` option the Import dock hides, so `gd_import_settings` is already
+the right shape for them -- but three links have to hold and none is measured:
+that a scene's `.import` sidecar actually carries the key (`has_section_key`
+gates every write, so absence is a hard error), that `json_to_variant_typed`
+builds a nested Dictionary-of-Dictionaries, and that a glTF fixture exists to
+try it on, which `example-project/` has no 3D asset for. That is a real phase
+and it is small. "Extracting materials to separate files" would still not fall
+to it, because `use_external/path` names a `.tres` the Advanced Import Settings
+dialog writes, and "Using animation libraries" needs the `[remap] importer`
+key, which is a different write from a different section.
 
-`t2:gettext` (31) is the largest count and the one already settled against.
-Extraction into a POT template is `EditorNode`'s own `POTGenerator`, exposed
-nowhere in `ClassDB` -- confirmed again against the 4.7 reference, which has
-neither `POTGenerator` nor `generate_pot`. Shipping `pot_add`/`pot_remove` over
-`internationalization/locale/translations_pot_files` was considered and rejected
-in `docs/api-gaps.md`: it manages the source list for a button nothing can
-press. Some of its headings are also miscounted as actions -- pluralisation,
-bidirectional text and the break iterator are prose about the format -- so part
-of that 31 is a grading question, not a gap.
+`t2:gettext` (4) is closed, not pending. POT extraction is `EditorNode`'s own
+`POTGenerator`, exposed nowhere in `ClassDB`, and `pot_add`/`pot_remove` over
+`translations_pot_files` was considered and rejected in `docs/api-gaps.md`: it
+manages the source list for a button nothing can press. The remaining
+`t2:plugin_authoring` heading (1) is closed in the same sense, from the other
+direction -- `gd_editor_eval` is the equivalent of running an `EditorScript`,
+so a tool would be a second name for one that exists.
+
+Phase 25 leaves one seam of its own. Neither `gd_asset_add` nor
+`gd_script_create` creates the directory it writes into, and there is no
+directory-creating verb, so `res://addons/<name>/` comes from
+`DirAccess.make_dir_recursive_absolute` through the `class:` grammar. The
+composition works and the acceptance uses it, but the failure is invisible until
+a write fails and the error does not name the cause.
 
 Phase 24 leaves two. `MAX_DRAW_COMMANDS` is 4096 by analogy with
 `MAX_PAINT_CELLS`, and like that number nothing has measured where a replayed
@@ -1008,3 +1080,4 @@ a later gdext exposes it, the split is one function.
 XR is deliberately absent from this list. It needs hardware and a runtime the
 bridge cannot simulate, and the honest answer is to say so rather than to ship a
 tool that cannot work.
+

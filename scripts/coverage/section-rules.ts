@@ -113,6 +113,11 @@ const CONCEPT_TITLES = [
   "try the plugin",
   "putting it together",
   "putting it all together",
+  // Phase 25. Two tails on the plugin pages that instruct nothing: "Going
+  // beyond" is an invitation to keep exploring, and "Important information" is
+  // the caveat that a tool script's dependencies must also be tool scripts.
+  "going beyond",
+  "important information",
   "more information",
   "reporting ",
 ];
@@ -189,11 +194,36 @@ const EXTERNAL_RULES: SectionRule[] = [
     ],
   },
   {
+    // "Finding plugins" joined this in phase 25: its body is the Asset Library
+    // website and a GitHub Releases tab, which is the same browse-and-download
+    // step "downloading demos" already names.
     id: "external:distribution",
     kind: "concept",
     tier: "T0",
     via: "packaging and distribution performed by platform tooling outside the engine",
-    match: ["installer", "portable application", "distribution size", "sharing the finished game", "downloading demos", "asset library"],
+    match: ["installer", "portable application", "distribution size", "sharing the finished game", "downloading demos", "asset library", "finding plugins"],
+  },
+  {
+    // Phase 25. The gettext page's maintenance half is a run of command-line
+    // invocations of tools installed from Homebrew or a distro package manager:
+    // msginit creates a messages file, msgmerge updates one against the
+    // template, msgfmt validates and compiles. Godot is not running for any of
+    // them. Grading them "eval only" said the bridge fell short of something it
+    // was never in a position to do -- the same reason external:video does not
+    // count ffmpeg against the engine.
+    id: "external:gettext_cli",
+    kind: "concept",
+    tier: "T0",
+    via: "the gettext command-line tools (msginit, msgmerge, msgfmt) run on the host, outside the engine",
+    pages: ["tutorials/i18n"],
+    match: [
+      "installing gettext tools",
+      "creating a messages file",
+      "updating message files",
+      "checking the validity",
+      "binary mo files",
+      "updating po files",
+    ],
   },
 ];
 
@@ -240,9 +270,12 @@ const T0_RULES: SectionRule[] = [
   // falls through to the catch-all that describes what is genuinely left.
   {
     // Only headings that name the act of toggling. "plugin.cfg" is a filename
-    // rather than an action and appears throughout the authoring tutorials,
-    // which this tool does not reach; claiming those would overstate coverage
-    // in the one direction the T2 backstop below cannot correct.
+    // rather than an action and appears throughout the authoring tutorials, so
+    // this rule stays narrow and lets t1:plugin_authoring grade them on the
+    // composition that actually writes one. Before phase 25 that backstop was
+    // T2 and this comment warned that it could not correct an overstatement;
+    // it is T1 now and the caution no longer applies, but the split still does,
+    // because enabling a plugin and authoring one are different actions.
     id: "t0:plugin_toggle",
     kind: "action",
     tier: "T0",
@@ -461,8 +494,10 @@ const T0_RULES: SectionRule[] = [
     // Split out of the old t2:import_options on one line: a heading is T0 here
     // only when the action it names is a single [params] key/value in an
     // .import sidecar, which is exactly what gd_import_settings reads and
-    // writes. Headings that need a sub-resource written or a plugin authored
-    // stay behind in t2:import_authoring.
+    // writes. Headings that need a sub-resource written, or a key outside
+    // [params], stay behind in t2:import_authoring. Plugin authoring used to
+    // stay behind there too; phase 25 moved it to t1:plugin_authoring, so that
+    // rule is now about the sidecar alone.
     id: "t0:import_options",
     kind: "action",
     tier: "T0",
@@ -585,21 +620,281 @@ const T3_RULES: SectionRule[] = [
   },
 ];
 
+/**
+ * Phase 25: the regrade of the last two T2 clusters.
+ *
+ * These ran as one T2 backstop per page, which meant a page was graded on its
+ * hardest heading rather than heading by heading. Reading all 70 bodies found
+ * six different things mixed together, so the block is ordered specific to
+ * general and the residue of each page is claimed only at the tier its leftover
+ * headings actually sit at.
+ *
+ * The load-bearing finding is on the plugin side. `gd_editor_plugin` goes
+ * through `EditorInterface::set_plugin_enabled` rather than only writing
+ * `editor_plugins/enabled`, so enabling instantiates the plugin script and runs
+ * its `_enter_tree` -- which `bun run phase15` has demonstrated since phase 15,
+ * and `bun run phase25` now drives all the way to a reimport. `_enter_tree` is
+ * where these pages put `add_import_plugin` and `add_autoload_singleton`, so
+ * the registration has no *dedicated* verb but is not unreached: writing
+ * `plugin.cfg` is gd_asset_add, writing the script is gd_script_create, and the
+ * engine performs the registration itself. It also persists, because the
+ * project's own plugin does it, which is the objection the old T2 backstop
+ * raised against a registration performed from the bridge.
+ *
+ * Placed before T2_RULES rather than before T0_RULES on purpose. Everything the
+ * earlier blocks already grade correctly on these pages keeps its rule --
+ * `t0:plugin_toggle` on "Enabling a plugin", `t0:autoload` on registering
+ * autoloads, `t3:editor_ui` on the dock, inspector and main-screen surfaces,
+ * `t5:gizmo` on the gizmo page -- and only what would have fallen to a page
+ * backstop is reconsidered here.
+ */
+const PHASE25_RULES: SectionRule[] = [
+  {
+    // Before the project-settings rule below, because the page id contains
+    // "pseudolocalization" and so every heading on the page matches its needle.
+    // This one is TranslationServer's own properties after the project is
+    // running, which is a singleton call rather than a stored setting.
+    id: "t1:pseudolocalization_runtime",
+    kind: "action",
+    tier: "T1",
+    via: "gd_node_call / gd_scene_node_call with target: singleton:TranslationServer (pseudolocalization_enabled and the pseudolocalization accessors)",
+    pages: ["tutorials/i18n/pseudolocalization"],
+    match: ["at runtime"],
+  },
+  {
+    // Both headings name their own mechanism. "Pseudolocalization
+    // configurations" lists "the pseudolocalization properties that can be
+    // configured through project settings", and the break-iterator heading says
+    // to enable Include Text Server Data under Internationalization > Locale.
+    // A stored project setting is gd_project_set_setting, not eval.
+    //
+    // "Enabling and configuring pseudolocalization" is swept up here too. It
+    // was T1 on t1:node_property before this phase, which is the wrong tool for
+    // a ProjectSettings key; correcting it is the same kind of predating fix
+    // phase 24 made, and leaving it would have split one page across two
+    // answers for the same action.
+    id: "t0:i18n_project_settings",
+    kind: "action",
+    tier: "T0",
+    via: "gd_project_get_setting / gd_project_set_setting (internationalization/pseudolocalization/* and internationalization/locale/include_text_server_data)",
+    pages: ["tutorials/i18n"],
+    match: ["pseudolocalization", "break iterator"],
+  },
+  {
+    // "Loading a messages file in Godot" is Localization > Translations >
+    // Add..., which is exactly gd_translations op add -- the same action
+    // t0:translation_registration already grades as T0 one page over under the
+    // name "Adding a translation". The old rule called it eval-only because the
+    // needle "messages file" reached it first. The handler validates the path
+    // but not its extension (bridge/src/handlers/editor/translations.rs), so a
+    // .po or .mo goes into internationalization/locale/translations the same
+    // way a .translation does, which bun run phase25 drives end to end.
+    id: "t0:po_registration",
+    kind: "action",
+    tier: "T0",
+    via: "gd_translations (op add registers a .po or .mo alongside imported .translation resources; op set_locale selects it)",
+    pages: ["tutorials/i18n"],
+    match: ["loading a messages file", "localization using gettext"],
+  },
+  {
+    // Files the reader writes by hand, in a shape the page gives literally:
+    // messages.pot with its two required header lines, and the CSV columns that
+    // carry plural forms and contexts. gd_asset_add writes a project file and
+    // gd_asset_reimport picks it up; the fact that the file happens to be a
+    // translation source does not make it a different kind of action.
+    id: "t0:i18n_source_authoring",
+    kind: "action",
+    tier: "T0",
+    via: "gd_asset_add writes the .pot or .csv in the documented shape and gd_asset_reimport ingests it",
+    pages: ["tutorials/i18n"],
+    match: ["manual creation", "formatting", "specifying plural forms", "specifying translation contexts"],
+  },
+  {
+    // The heading is about the Import dock options on a .csv -- compression and
+    // the delimiter -- plus Reimport, which is the [params] pair
+    // gd_import_settings exists for.
+    id: "t0:csv_translation_import",
+    kind: "action",
+    tier: "T0",
+    via: "gd_import_settings on the .csv sidecar (compress, delimiter) plus gd_asset_reimport",
+    pages: ["tutorials/i18n"],
+    match: ["csv importer"],
+  },
+  {
+    // Graded as an action for as long as the page had a backstop, but its body
+    // prescribes nothing: arrows that suggest direction may want mirroring for
+    // RTL locales, and otherwise "they can remain the same". Advice about which
+    // art to draw, with no engine step attached.
+    id: "concept:i18n_icon_advice",
+    kind: "concept",
+    tier: "T0",
+    via: "advice on which artwork needs a mirrored variant, with no engine step",
+    pages: ["tutorials/i18n"],
+    match: ["localizing icons"],
+  },
+  {
+    // What actually survives of the gettext cluster, and the reason is the one
+    // docs/api-gaps.md already settled: POT extraction is EditorNode's own
+    // POTGenerator, driven from Localization > Template Generation, and 4.7 has
+    // neither POTGenerator nor generate_pot in ClassDB. "POT generation custom
+    // plugin" stays with it even though the plugin itself is writable and
+    // enablable like any other, because what the plugin does happens "when you
+    // hit Generate POT" -- a button nothing can press. Extraction from GDScript
+    // stays for the same reason: the annotations are script the agent writes,
+    // but the extraction the heading is named for is the unreachable half.
+    //
+    // Page-scoped in phase 25. Unscoped, the needle "placeholder" won six
+    // headings that have nothing to do with translation -- adding cylinders in
+    // the 3D tutorial, script template placeholders, GDScript format specifiers
+    // -- the same precedence artefact phase 23 found on "using " and phase 24
+    // on the editor-panel needles.
+    id: "t2:gettext",
+    kind: "action",
+    tier: "T2",
+    via: "gd_translations registers and remaps translations; extracting strings into a POT template is an editor menu action with no scripted entry point (docs/api-gaps.md)",
+    pages: ["tutorials/i18n"],
+    match: ["po template", "automatic generation", "extracting localizable", "pot generation"],
+  },
+  {
+    // The translation API as the pages themselves present it: tr() and tr_n()
+    // with an optional context, String.format() for placeholders, and the four
+    // Control properties the bidirectional heading lists by name
+    // (text_direction, language, structured_text_bidi_override,
+    // layout_direction). Number localisation is TextServer.format_number
+    // through the TextServerManager singleton. All of it is a call or a
+    // property on an object the generic verbs already address.
+    id: "t1:i18n_text_api",
+    kind: "action",
+    tier: "T1",
+    via: "gd_node_call / gd_scene_node_call for Object.tr and tr_n and for TextServer.format_number via singleton:TextServerManager, and gd_scene_node_set_property for the Control text and layout direction properties",
+    pages: ["tutorials/i18n"],
+    match: [
+      "converting keys to text",
+      "placeholders",
+      "translation contexts",
+      "pluralization",
+      "bidirectional text",
+      "structured text",
+      "localizing numbers",
+      "making controls resizable",
+      "using context",
+    ],
+  },
+  {
+    // The one plugin heading that stays. Writing an EditorScript is
+    // gd_script_create like any other script, but the heading is named for
+    // running it once, and the editor's own answer for that is a menu item.
+    // Running arbitrary code once in the editor is what gd_editor_eval is, so
+    // this is T2 by definition rather than by omission.
+    id: "t2:plugin_authoring",
+    kind: "action",
+    tier: "T2",
+    via: "gd_script_create writes the EditorScript, but running one is an editor menu action; gd_editor_eval is the equivalent",
+    pages: ["tutorials/plugins"],
+    match: ["one-off scripts", "editorscript"],
+  },
+  {
+    // "Running code in the editor" files under tutorials/plugins but is not
+    // about plugins: it is the @tool annotation, exported variables and their
+    // setters, and reacting to a resource changing in the inspector. No
+    // plugin.cfg appears anywhere on it. Split out so the via names the tool
+    // that reaches it, which is the same correction phase 24 made when it moved
+    // "Show the drawing while editing" onto t1:draw_tool_script.
+    //
+    // After the EditorScript rule above, which takes the one heading on this
+    // page that a written script does not finish.
+    id: "t1:tool_script",
+    kind: "action",
+    tier: "T1",
+    via: "gd_script_create writes the @tool script, its exported variables and their setters; the editor runs it because the annotation is in the file, not because anything registered it",
+    pages: ["tutorials/plugins/running_code_in_the_editor"],
+    match: [""],
+  },
+  {
+    // Everything else on tutorials/plugins, at the tier the mechanism above
+    // supports. Deliberately T1 and not T0: there is no plugin-authoring verb,
+    // only a composition of three general ones, and the tier scale exists to
+    // say exactly that.
+    //
+    // Two of these are weaker claims than the registration argument and do not
+    // need it. "A custom node" in 4.7 does not call add_custom_type at all --
+    // it is a class_name script with an @icon annotation, which the page says
+    // "automatically register[s] the node in the Create New Node dialog". The
+    // visual shader page is more explicit still: "You do not need to create a
+    // plugin.cfg file to register it; instead, create and save a script file
+    // and it will be ready to use, provided the custom node is registered with
+    // class_name." Both are gd_script_create and nothing else.
+    id: "t1:plugin_authoring",
+    kind: "action",
+    tier: "T1",
+    via: "gd_asset_add writes plugin.cfg, gd_script_create writes the EditorPlugin or class_name script, and gd_editor_plugin enable runs _enter_tree so the engine performs the registration itself (bun run phase25); installing a third-party plugin is gd_addon_install, which already fetches a zip and unpacks it into the project",
+    pages: ["tutorials/plugins"],
+    match: [""],
+  },
+  // The fallout of page-scoping t2:gettext, and the reason the scoping was not
+  // the whole fix. Six headings came loose; three of them landed correctly on
+  // t1:script_logic beside the rest of the GDScript format-string page, which
+  // is what writing a format string is. Two did not, and are corrected here.
+  {
+    // Its body adds a Node3D and a MeshInstance3D under it and names them.
+    // t1:script_logic won it because "spawn" matches the page id, and the
+    // heading is the one on that page that is not about a script.
+    id: "t1:placeholder_geometry",
+    kind: "action",
+    tier: "T1",
+    via: "gd_node_add plus gd_scene_node_set_property; the heading adds a Node3D and a MeshInstance3D under it",
+    pages: ["getting_started/first_3d_game/05.spawning_mobs"],
+    match: ["placeholder cylinders"],
+  },
+  {
+    // Both sit under "List of template placeholders", which is already a
+    // concept, and both are that list: one a table of the placeholder names a
+    // template may contain, the other a note that the 3.x type placeholders no
+    // longer work in 4.x. A parent graded as prose with two children graded as
+    // actions was incoherent whichever way it was read.
+    id: "concept:template_placeholders",
+    kind: "concept",
+    tier: "T0",
+    via: "the placeholder reference under 'List of template placeholders', which is itself prose",
+    pages: ["tutorials/scripting/creating_script_templates"],
+    match: ["base placeholders", "type placeholders"],
+  },
+];
+
 /** No semantic tool; only arbitrary evaluation reaches it. */
 const T2_RULES: SectionRule[] = [
   {
     // The residue of the old t2:import_options, after t0:import_options took
-    // the headings that are a single [params] value. What is left needs
-    // something gd_import_settings cannot do: author an EditorImportPlugin, or
-    // drive the Advanced Import Settings dialog into writing a sub-resource
-    // (an extracted material, a saved animation library, a sliced atlas) that
-    // no single option name addresses.
+    // the headings that are a single [params] value.
+    //
+    // Phase 25 measured what is actually in the way, because the old reason
+    // ("needs an import plugin") stopped being true once t1:plugin_authoring
+    // showed a plugin is writable and enablable. Two distinct walls are left,
+    // and neither is the plugin:
+    //
+    // - The sub-resource options live under `_subresources`, a real
+    //   ResourceImporterScene property in 4.7 (a Dictionary keyed by nodes,
+    //   meshes, animations, materials) that the Import dock hides. It sits in
+    //   the sidecar's [params] like any other option, so gd_import_settings is
+    //   the right shape for it, but nothing has measured whether the key is
+    //   present to write or whether a nested Dictionary survives the JSON
+    //   conversion. Unverified, so it is not claimed (docs/api-gaps.md).
+    // - "Using animation libraries" is not a [params] value at all: its body
+    //   changes the Import dock's "Import As" dropdown, which is the [remap]
+    //   importer key, and write_import_settings writes PARAMS_SECTION only.
+    //
+    // "Extracting materials to separate files" has a third: the .tres must
+    // exist before use_external/path names it, and writing it is the Advanced
+    // Import Settings dialog's own step.
+    //
+    // The "import plugin" needle went with phase 25: it only ever won the
+    // "Import plugins" page title, which is plugin authoring rather than an
+    // import option and is graded with the rest of tutorials/plugins now.
     id: "t2:import_authoring",
     kind: "action",
     tier: "T2",
-    via: "gd_import_settings reads and writes .import options, but these need an import plugin or a dialog-authored sub-resource; gd_editor_eval only",
+    via: "gd_import_settings reads and writes the .import sidecar's [params]; these need `_subresources` (present in 4.7 but unmeasured), the [remap] importer key, or a file the Advanced Import Settings dialog writes; gd_editor_eval only",
     match: [
-      "import plugin",
       "scene inheritance",
       "animation libraries",
       "slices",
@@ -621,21 +916,6 @@ const T2_RULES: SectionRule[] = [
     via: "renderer and driver architecture prose, not an action",
     pages: ["tutorials/rendering/renderers"],
     match: ["renderers, rendering drivers"],
-  },
-  {
-    // Narrowed in phase 15, in the sense that everything above it now catches
-    // the toggle. What is left on this page is authoring: subclassing
-    // EditorPlugin, EditorImportPlugin, EditorInspectorPlugin, and the gizmo
-    // and dock surfaces. Those are ordinary GDScript in a project file, which
-    // gd_script_create writes and t1:script_logic already grades, but the
-    // editor-side registration each one performs has no semantic verb, so the
-    // page keeps a T2 backstop rather than being declared reached.
-    id: "t2:plugin_authoring",
-    kind: "action",
-    tier: "T2",
-    via: "gd_editor_plugin enables and disables; authoring a plugin is gd_asset_add for plugin.cfg plus gd_script_create for the EditorPlugin script, and its editor-side registration has no dedicated verb",
-    pages: ["tutorials/plugins"],
-    match: [""],
   },
   {
     id: "t1:resource_method",
@@ -710,35 +990,6 @@ const T2_RULES: SectionRule[] = [
       "cursor list",
       "hardware display coordinates",
       "mouse and input coordinates",
-    ],
-  },
-  {
-    // Narrowed in phase 15. Registering a translation, remapping a resource,
-    // and setting the fallback and test locale are gd_translations, and
-    // t0:translation_registration above takes those needles. What is left here
-    // is the gettext half: extraction into a POT template is EditorNode's own
-    // POTGenerator, reachable only from the Localization dialog, and the
-    // shaping and pluralisation headings are prose about the format rather
-    // than actions a tool performs.
-    id: "t2:gettext",
-    kind: "action",
-    tier: "T2",
-    via: "gd_translations registers and remaps translations; extracting strings into a POT template is an editor menu action with no scripted entry point (docs/api-gaps.md)",
-    match: [
-      "gettext",
-      "po file",
-      "po template",
-      "messages file",
-      "extracting localizable",
-      "translation context",
-      "pluralization",
-      "plural form",
-      "bidirectional text",
-      "bidi",
-      "break iterator",
-      "localizing",
-      "placeholder",
-      "converting keys to text",
     ],
   },
 ];
@@ -1004,13 +1255,17 @@ const RESIDUE_RULES: SectionRule[] = [
   },
   {
     // The page-wide backstop, kept so nothing on tutorials/i18n falls through
-    // unclassified. The headings gd_translations reaches are taken by
-    // t0:translation_registration before this rule is consulted; what remains
-    // is the POT half and the text-shaping prose.
-    id: "t2:i18n_page",
+    // unclassified. Retiered in phase 25: it was T2 on the claim that what
+    // reached this point was "the POT half and the text-shaping prose", and
+    // reading the headings it actually won showed neither. The POT half is
+    // taken by t2:gettext above, and what fell here was the area index, the
+    // page title of the games tutorial, and "Making controls resizable" --
+    // anchors and size flags on a Control. A backstop cannot claim T0, because
+    // it does not know what it is holding, but T1 is what the residue is.
+    id: "t1:i18n_page",
     kind: "action",
-    tier: "T2",
-    via: "gd_translations registers translations, remaps, and the fallback and test locale; POT extraction and the text-shaping tutorials have no semantic verb",
+    tier: "T1",
+    via: "the residue on these pages is Control properties and TranslationServer calls, reached by gd_scene_node_set_property and gd_node_call; the registration verbs above take the rest",
     pages: ["tutorials/i18n"],
     match: [""],
   },
@@ -1455,6 +1710,7 @@ export const SECTION_RULES: SectionRule[] = [
   ...T5_RULES,
   ...T3_RULES,
   ...PHASE14_RULES,
+  ...PHASE25_RULES,
   ...T2_RULES,
   ...T1_RULES,
   ...RESIDUE_RULES,

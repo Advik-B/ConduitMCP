@@ -2405,3 +2405,128 @@ awaiting in between, and fails without the `remove_child`: the pixel comes back
 as backdrop and `list` reports zero commands held, against a call that reported
 success. That is the same silent-loss failure class that ruled out the direct
 canvas-item path, arriving by a different route.
+
+## Phase 25: measuring the last T2 clusters
+
+Phase 25 shipped no tool. It read the 70 tutorial headings still graded T2 and
+regraded 61 of them; what follows is what the reading turned up that outlives
+the grades.
+
+### `_subresources` exists, and is still not claimed
+
+The prompt for this phase assumed `_subresources` was absent from 4.7. It is
+absent from the assets-pipeline *tutorials*, which is where it was looked for,
+but the class reference has it: `ResourceImporterScene._subresources` is a
+documented `Dictionary` import option, described as "an internal option which is
+not visible in the Import dock", and `EditorScenePostImportPlugin` names
+`get_option_value("_subresources")` with `nodes`, `meshes`, `animations` and
+`materials` keys. That is the storage behind "Save to file" and "Slices" on
+`advanced_import_settings`.
+
+It is not claimed, because three links have to hold at once and none has been
+measured. The key has to actually be present in a scene's `.import` sidecar --
+`write_import_settings` gates every write on `has_section_key`, so a key the
+sidecar does not carry is a hard error, which `bun run phase25` pins from the
+outside. `json_to_variant_typed` has to build a nested Dictionary-of-
+Dictionaries. And `example-project/` has no 3D asset and no scene sidecar at
+all, so measuring any of it needs a new glTF fixture.
+
+"Extracting materials to separate files" has a fourth problem that no amount of
+`[params]` writing solves: `use_external/path` names a `.tres` that has to exist
+first, and writing it is the Advanced Import Settings dialog's own step.
+
+### "Import As" is `[remap]`, not `[params]`
+
+"Using animation libraries" reads like a sub-resource option and is not one. Its
+body changes the Import dock's **Import As** dropdown from Scene to Animation
+Library, which is the `importer` key in the sidecar's `[remap]` section.
+`write_import_settings` writes `PARAMS_SECTION` and nothing else, so the key is
+unreachable rather than merely unmeasured, and `gd_import_settings` refuses it
+with the same "no import option" error it gives a typo. That refusal is a
+phase 25 acceptance check, so the heading that stayed T2 is pinned from outside
+rather than asserted.
+
+Changing the importer is also not a pure settings write: the docs say to click
+Reimport and restart the editor, because the resource type the path resolves to
+changes underneath anything holding it.
+
+### Enabling a plugin runs its registrations, so authoring one is not eval-only
+
+`t2:plugin_authoring` graded 27 headings "eval only" on the reasoning that a
+plugin's editor-side registration has no dedicated verb. It has no dedicated
+verb, and that turned out not to be the same thing.
+
+`gd_editor_plugin` goes through `EditorInterface::set_plugin_enabled`, not a
+write to `editor_plugins/enabled`, so enabling instantiates the plugin script
+and runs `_enter_tree` inside the editor process -- which phase 15's marker
+fixture has demonstrated since phase 15. `_enter_tree` is exactly where these
+pages put `add_import_plugin`, `add_autoload_singleton` and the rest. The
+registration is performed by the project's own plugin, so it also persists,
+which was the specific objection the old rule raised against a registration
+performed from the bridge.
+
+`bun run phase25` walks the `import_plugins` tutorial end to end to show the
+registration is real and not just executed: it writes the plugin with
+`gd_script_create` and `gd_asset_add`, enables it, adds a file with an extension
+only that plugin recognises, reimports, and reads the sidecar back. The sidecar
+answers three questions at once -- `importer` is the plugin's own name, the
+`[params]` carry the option the plugin declared, and an artifact exists -- so an
+implementation where enabling only wrote a settings key would leave the file
+unclaimed.
+
+Two headings on those pages need none of this. "A custom node" in 4.7 does not
+call `add_custom_type` at all: it is a `class_name` script with an `@icon`
+annotation, which the page says "automatically register[s] the node in the
+Create New Node dialog". The visual shader page is blunter still -- "You do not
+need to create a `plugin.cfg` file to register it; instead, create and save a
+script file and it will be ready to use, provided the custom node is registered
+with `class_name`." Both are `gd_script_create` and nothing else.
+
+`add_custom_type` itself is the one registration verb with no non-eval
+observable: its registry is the Create New Node dialog's, not `ClassDB`'s, so
+nothing outside the editor UI can be asked whether the type is there. The
+acceptance therefore pins the class of claim through two verbs it can observe,
+not through every verb.
+
+### Nothing creates a directory
+
+`gd_asset_add` is `std::fs::write` and `gd_script_create` is
+`ResourceSaver.save`; neither creates the parent directory it writes into, and
+both fail outright on a missing one. There is no directory-creating verb, so
+`res://addons/<name>/` comes from
+`DirAccess.make_dir_recursive_absolute`, static and therefore reachable through
+the `class:<Class>` target grammar phase 19 added.
+
+This is a seam rather than a gap -- the composition works, and phase 25's
+acceptance uses it -- but it is invisible until a write fails, and the error
+(`failed to save script to '...': FAILED`) does not name the cause. A
+`make_dir` op on `gd_file_move`, or parent creation inside the two writers,
+would both be reasonable; neither is done here because the phase shipped no
+tool.
+
+### The gettext maintenance workflow is host tooling
+
+Six headings on `localization_using_gettext` were graded "eval only" and are
+`msginit`, `msgmerge`, `msgfmt --check`, `msgfmt -o`, `msgunfmt`, and installing
+those binaries from Homebrew or a distro package manager. Godot is not running
+for any of them. They are `external:gettext_cli` now, on the precedent
+`external:video` set for ffmpeg: counting a host program's absence against the
+bridge said Conduit fell short of something it was never in a position to do.
+
+What survives on that page is the POT half already recorded above, unchanged:
+four headings, all of them Generate POT or the parser plugin that feeds it.
+
+### "Loading a messages file" was the same action as "Adding a translation"
+
+`gd_translations op add` validates the project path and not the extension
+(`bridge/src/handlers/editor/translations.rs`), so a `.po` enters
+`internationalization/locale/translations` the way an imported `.translation`
+does. The docs' own step is Localization > Translations > Add..., choosing "the
+`.po` or `.mo` file" -- which is what `t0:translation_registration` already
+graded T0 one page over under the name "Adding a translation". The heading read
+as unreachable only because the needle `messages file` reached it first.
+
+Phase 25 drives both halves, because either alone would be weak: the path lands
+in `project.godot`, and `ResourceLoader.load` on the same `.po` returns a
+`Translation` whose `get_message` answers, so the registration names something
+real rather than a string in a list.
