@@ -762,10 +762,19 @@ async function main(): Promise<void> {
     client = await connectBroker(RUNTIME_DIR);
     await assertEvalIsGone(client);
 
+    // The scene is opened before the fixture is graded, not after. A cold
+    // project has no .godot/editor state to restore, so nothing has loaded
+    // phase23_tileset.tres yet, and the first standalone load of it through
+    // gd_resource_call returns a TileSet whose terrain sets are intact but
+    // whose every TileData peering bit is unset. Opening the scene that uses
+    // the TileSet loads it the way the editor does when it restores its own
+    // session. This is why the check only ever failed in CI:
+    // example-project/.godot is gitignored, so CI is always the cold case and
+    // a developer machine, after one run, never is (docs/api-gaps.md).
+    await callJson(client, "gd_scene_open", { path: SCENE });
+
     console.log("\nFixture ...");
     await fixtureChecks(client);
-
-    await callJson(client, "gd_scene_open", { path: SCENE });
     await geometryChecks(client);
     await undoChecks(client);
     await patternChecks(client);

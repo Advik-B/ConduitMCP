@@ -2530,3 +2530,40 @@ Phase 25 drives both halves, because either alone would be weak: the path lands
 in `project.godot`, and `ResourceLoader.load` on the same `.po` returns a
 `Translation` whose `get_message` answers, so the registration names something
 real rather than a string in a list.
+
+## A TileSet loaded standalone on a cold project has no peering bits
+
+Found while cutting 0.8.0, from a CI failure that no developer machine
+reproduces. `bun run phase23` graded its own fixture before opening the scene
+that uses it, and on a cold project the check read sixteen `TileData` objects
+whose terrain sets were intact -- `get_terrain_sets_count` 1, mode
+`MATCH_SIDES`, terrain named `ground` -- and whose every peering bit was unset.
+The same read one run later returns the bits.
+
+The fixture on disk is not the problem, and neither is the parse order that
+first looked like the cause. `phase23_tileset.tres` writes its
+`terrains_peering_bit/*` lines inside the `[sub_resource] TileSetAtlasSource`
+block, which the parser reaches before `[resource]` defines `terrain_set_0`
+and assigns `sources/0`, so `TileData::set_terrain_peering_bit` is called
+against a `TileData` whose `tile_set` is still null. That theory predicts the
+bits are always dropped, and it is wrong: a plain `load()` from a `--script`
+run against a cold copy of the project returns all sixteen masks correctly, so
+the engine fixes the bits up when the source is attached to the TileSet.
+
+What separates the two cases is the editor, not the file. A warm
+`example-project/.godot` carries `editor/` session state naming the scene that
+was open, so the editor restores `phase23.tscn` during startup and the TileSet
+is loaded as one of its dependencies. Cold, nothing has loaded it, and the
+first load is the runner's own `gd_resource_call` on the `.tres` -- which
+returns the partially-fixed-up resource, and caches it in that state for the
+rest of the session. Waiting for `EditorFileSystem::is_scanning()` to settle
+does not help, which is worth recording because it is the obvious fix and it
+was measured: the scan is finished, and the resource is still wrong.
+
+`example-project/.godot` is gitignored, so CI is always the cold case and a
+developer machine is the cold case exactly once, which is why this failed on
+all three platforms in CI and passed everywhere locally. The runner now opens
+the scene before grading the fixture. No tool changed: for the bridge this is
+the engine's own resource-loading behaviour, and a verb that silently reloaded
+a resource the editor already holds would be a worse answer than one that
+returns what the editor has.
