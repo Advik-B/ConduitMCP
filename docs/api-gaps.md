@@ -2531,39 +2531,53 @@ in `project.godot`, and `ResourceLoader.load` on the same `.po` returns a
 `Translation` whose `get_message` answers, so the registration names something
 real rather than a string in a list.
 
-## A TileSet loaded standalone on a cold project has no peering bits
+## A cold project serves resources and scenes that are not there yet
 
 Found while cutting 0.8.0, from a CI failure that no developer machine
-reproduces. `bun run phase23` graded its own fixture before opening the scene
-that uses it, and on a cold project the check read sixteen `TileData` objects
-whose terrain sets were intact -- `get_terrain_sets_count` 1, mode
-`MATCH_SIDES`, terrain named `ground` -- and whose every peering bit was unset.
-The same read one run later returns the bits.
+reproduces, and it took three attempts to describe because it has two faces.
 
-The fixture on disk is not the problem, and neither is the parse order that
-first looked like the cause. `phase23_tileset.tres` writes its
-`terrains_peering_bit/*` lines inside the `[sub_resource] TileSetAtlasSource`
-block, which the parser reaches before `[resource]` defines `terrain_set_0`
-and assigns `sources/0`, so `TileData::set_terrain_peering_bit` is called
-against a `TileData` whose `tile_set` is still null. That theory predicts the
-bits are always dropped, and it is wrong: a plain `load()` from a `--script`
-run against a cold copy of the project returns all sixteen masks correctly, so
-the engine fixes the bits up when the source is attached to the TileSet.
+`example-project/.godot` is gitignored. CI therefore always runs against a cold
+project, and a developer machine is cold exactly once, so anything that depends
+on the editor's first filesystem scan is invisible locally and deterministic in
+CI.
 
-What separates the two cases is the editor, not the file. A warm
-`example-project/.godot` carries `editor/` session state naming the scene that
-was open, so the editor restores `phase23.tscn` during startup and the TileSet
-is loaded as one of its dependencies. Cold, nothing has loaded it, and the
-first load is the runner's own `gd_resource_call` on the `.tres` -- which
-returns the partially-fixed-up resource, and caches it in that state for the
-rest of the session. Waiting for `EditorFileSystem::is_scanning()` to settle
-does not help, which is worth recording because it is the obvious fix and it
-was measured: the scan is finished, and the resource is still wrong.
+The first face: `bun run phase23` graded its own fixture before opening the
+scene that uses it, and the cold read returned a TileSet whose terrain sets were
+intact -- `get_terrain_sets_count` 1, mode `MATCH_SIDES`, terrain named
+`ground` -- and whose every one of sixteen `TileData` peering bits was unset.
+The parse order looks like the culprit and is not: `phase23_tileset.tres`
+writes its `terrains_peering_bit/*` lines inside the `[sub_resource]
+TileSetAtlasSource` block, which the parser reaches before `[resource]` defines
+`terrain_set_0` and assigns `sources/0`, so the bits are applied to a `TileData`
+whose `tile_set` is still null -- but a plain `load()` from a `--script` run
+against a cold copy of the project returns all sixteen masks correctly. The
+engine fixes them up when the source is attached. What differs is that a warm
+`.godot` carries `editor/` session state naming the previously open scene, so
+the editor loads the TileSet as one of that scene's dependencies; cold, the
+runner's own `gd_resource_call` is the first load in the session, and the
+partially-fixed-up resource is what gets cached.
 
-`example-project/.godot` is gitignored, so CI is always the cold case and a
-developer machine is the cold case exactly once, which is why this failed on
-all three platforms in CI and passed everywhere locally. The runner now opens
-the scene before grading the fixture. No tool changed: for the bridge this is
-the engine's own resource-loading behaviour, and a verb that silently reloaded
-a resource the editor already holds would be a worse answer than one that
-returns what the editor has.
+The second face only appeared once the first was fixed, and only on macOS.
+`phase23.tscn` references the TileSet as an `ext_resource` by `uid://`, and both
+`TileMapLayer` nodes carry `tile_set = ExtResource("1")`. Until the first scan
+registers the `.tres` there is no UID cache to resolve that against, so the
+scene opens with those two nodes missing while `GridMap`, which references
+nothing, survives. The failure reads `node_not_found: No node at path 'Tiles'`
+with `Nearest existing ancestor: '.'` -- an opened scene, not a failed open,
+which is what makes it look like a bug in the tilemap verb rather than in the
+timing.
+
+`EditorFileSystem::is_scanning()` is the signal the bridge's own `RescanPending`
+waits on, and it is not sufficient on its own here: polled immediately after the
+listener binds, the scan may not have started, so it settles early. It was tried
+alone against the first face and measurably did nothing, which is worth
+recording because it is the obvious fix. What holds is testing the
+postcondition -- open the scene, ask whether the node the run needs is in it,
+re-open until it is -- with `is_scanning()` as a cheap first pass rather than as
+the guarantee. Nothing repairs an already-open scene in place.
+
+No tool changed for either face. For the bridge this is the engine's own
+resource loading, and a verb that silently reloaded a resource the editor
+already holds, or re-opened a scene behind the caller, would be a worse answer
+than one that returns what the editor has. What it costs is that a runner
+touching project resources before the editor has settled has to say so.

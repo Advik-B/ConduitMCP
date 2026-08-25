@@ -198,6 +198,55 @@ async function assertEvalIsGone(client: Client): Promise<void> {
 }
 
 /**
+ * Open the edited scene and do not return until the editor has actually built
+ * it, re-opening until it has.
+ *
+ * `phase23.tscn` references its TileSet as an `ext_resource` by `uid://`, and
+ * both TileMapLayer nodes carry `tile_set = ExtResource("1")`. On a cold
+ * project the UID cache does not exist yet, so until the editor's first
+ * filesystem scan has registered the `.tres`, opening the scene yields a root
+ * with those two nodes missing -- `GridMap`, which references nothing,
+ * survives, which is why the failure reads as "No node at path 'Tiles' ...
+ * Nearest existing ancestor: '.'" rather than as a failure to open.
+ *
+ * `is_scanning()` is polled first because it is the same signal the bridge's
+ * own `RescanPending` waits on, but it is not trusted on its own: immediately
+ * after the listener binds the scan may not have started, so a poll can settle
+ * early. The loop below is the part that actually holds, because it tests the
+ * postcondition the rest of the runner needs rather than a proxy for it.
+ */
+async function openSceneWhenReady(client: Client, path: string, requiredNode: string, timeoutMs = 90_000): Promise<void> {
+  const fs = await callJson(client, "gd_scene_node_call", {
+    target: "singleton:EditorInterface",
+    method: "get_resource_filesystem",
+    capture: true,
+  });
+  const fsHandle = fs.handle as string;
+  const deadline = Date.now() + timeoutMs;
+  try {
+    while (Date.now() < deadline) {
+      const scanning = (await callJson(client, "gd_scene_node_call", { target: fsHandle, method: "is_scanning" })).result;
+      if (scanning === true) {
+        await new Promise((resolve) => setTimeout(resolve, 100));
+        continue;
+      }
+      await callJson(client, "gd_scene_open", { path });
+      const found = await callJson(client, "gd_scene_find_nodes", { name_pattern: requiredNode });
+      if ((found.items ?? []).length > 0) {
+        return;
+      }
+      // The scene opened without the nodes that depend on the unresolved UID.
+      // Re-opening after the scan registers it is what fixes it; nothing
+      // repairs an already-open scene in place.
+      await new Promise((resolve) => setTimeout(resolve, 250));
+    }
+  } finally {
+    await client.callTool({ name: "gd_scene_object", arguments: { op: "release", handle: fsHandle } }).catch(() => {});
+  }
+  throw new Error(`${path} did not open with a '${requiredNode}' node before the deadline`);
+}
+
+/**
  * Fixture validity, first and loudly.
  *
  * `set_cells_terrain_connect` against a TileSet with no terrain set does
@@ -762,16 +811,13 @@ async function main(): Promise<void> {
     client = await connectBroker(RUNTIME_DIR);
     await assertEvalIsGone(client);
 
-    // The scene is opened before the fixture is graded, not after. A cold
-    // project has no .godot/editor state to restore, so nothing has loaded
-    // phase23_tileset.tres yet, and the first standalone load of it through
-    // gd_resource_call returns a TileSet whose terrain sets are intact but
-    // whose every TileData peering bit is unset. Opening the scene that uses
-    // the TileSet loads it the way the editor does when it restores its own
-    // session. This is why the check only ever failed in CI:
-    // example-project/.godot is gitignored, so CI is always the cold case and
-    // a developer machine, after one run, never is (docs/api-gaps.md).
-    await callJson(client, "gd_scene_open", { path: SCENE });
+    // The scene is opened before the fixture is graded, not after, and it is
+    // opened only once the editor can actually resolve it. Both halves of
+    // that matter on a cold project and neither shows up on a warm one, so
+    // this is the ordering CI needs and a developer machine never asks for
+    // (example-project/.godot is gitignored: CI is always cold, a developer
+    // machine is cold exactly once). See docs/api-gaps.md.
+    await openSceneWhenReady(client, SCENE, LAYER);
 
     console.log("\nFixture ...");
     await fixtureChecks(client);
